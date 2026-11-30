@@ -37,7 +37,12 @@ export type PrCost = { key: string; project: string; pr: number; total: number; 
 export type KeyRow = { key: string; fresh: number; total: number }
 export type CatRow = { cat: string; fresh: number; total: number; keys: KeyRow[] }
 /** A way to spend fewer tokens, with what it costs now and a rough saving. */
-export type Insight = { id: string; title: string; detail: string; now: number; save: number; cat: string; key?: string }
+export type Effort = 'quick' | 'medium' | 'bigger'
+/** A saving idea. `who` is the bots and stations that pay most of `now`, largest first. */
+export type Insight = {
+  id: string; title: string; detail: string; now: number; save: number; cat: string; key?: string
+  effort?: Effort; steps?: string[]; bots?: [string, number][]; stations?: [string, number][]
+}
 export type Where = {
   total: number
   calls: number
@@ -273,6 +278,9 @@ export function matches(s: Session, f: Filter): boolean {
   return true
 }
 
+const p0 = (x: number) => (x >= 0.1 ? Math.round(x * 100) + '%' : (x * 100).toFixed(1) + '%')
+const LISTS = new Set(['Tool list', 'MCP instructions', 'Skill list'])
+const DUMPS = /^(sed|cat|head|tail|nl|less|bat|awk)$/
 const M = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n)))
 
 function where(sessions: Session[], fromDay: string, toDay: string, filter: Filter): Where {
@@ -285,12 +293,43 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   let noreplyTokens = 0
   let longTail = 0
   let longRuns = 0
+  const who = new Map<string, Map<string, number>>()
   for (const s of sessions) {
     if (!matches(s, filter)) continue
-    const before = sumOf(keys)
-    catsOf(s, fromDay, toDay, keys)
-    const got = sumOf(keys) - before
+    const mine = new Map<string, [number, number]>()
+    catsOf(s, fromDay, toDay, mine)
+    const got = sumOf(mine)
     if (!got) continue
+    for (const [k, v] of mine) {
+      const e = keys.get(k)
+      if (e) ((e[0] += v[0]), (e[1] += v[1]))
+      else keys.set(k, [v[0], v[1]])
+    }
+    const bot = botName(s.bot)
+    const st = kindLabel(s.kind)
+    const credit = (id: string, v: number) => {
+      if (v <= 0) return
+      let m = who.get(id)
+      if (!m) who.set(id, (m = new Map()))
+      m.set('b|' + bot, (m.get('b|' + bot) ?? 0) + v)
+      m.set('s|' + st, (m.get('s|' + st) ?? 0) + v)
+    }
+    const pick = (pred: (cat: string, key: string) => boolean) => {
+      let t = 0
+      for (const [k, v] of mine) {
+        const at = k.indexOf('|')
+        if (pred(k.slice(0, at), k.slice(at + 1))) t += v[1]
+      }
+      return t
+    }
+    credit('startup', pick((c) => c === 'Startup context'))
+    credit('lists', pick((c, k) => c === 'Harness lists' && LISTS.has(k)))
+    credit('dumps', pick((c, k) => c === 'Shell output' && DUMPS.test(k)))
+    credit('gh', pick((c, k) => c === 'Shell output' && k.startsWith('gh')))
+    credit('thinking', pick((c, k) => (c === 'Own earlier output' || c === 'Output') && k === 'Thinking'))
+    credit('compact', pick((c) => c === 'Compacted summary'))
+    for (const [k, v] of mine) if (k.startsWith('File reads|')) credit('file:' + k.slice(11), v[1])
+    if (s.noreply) credit('noreply', got)
     n++
     calls += s.rows.reduce((a, r) => a + (r.day >= fromDay && r.day <= toDay ? r.calls : 0), 0)
     compactions += s.compactions
@@ -303,7 +342,13 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     // Long runs: what calls past the 60th paid above the run's start-up context.
     if (s.steps.length > 60) {
       longRuns++
-      for (let i = 60; i < s.steps.length; i++) longTail += Math.max(0, s.steps[i].ctx - s.startup)
+      let tail = 0
+      for (let i = 60; i < s.steps.length; i++) tail += Math.max(0, s.steps[i].ctx - s.startup)
+      longTail += tail
+      let m = who.get('long')
+      if (!m) who.set('long', (m = new Map()))
+      m.set('b|' + bot, (m.get('b|' + bot) ?? 0) + tail)
+      m.set('s|' + st, (m.get('s|' + st) ?? 0) + tail)
     }
   }
   const byCat = new Map<string, CatRow>()
@@ -338,31 +383,70 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   const startupByBot = [...bots].map(([key, v]) => ({ key, avg: Math.round(v.sum / v.n), sessions: v.n })).sort((a, b) => b.avg - a.avg)
   const startupAvg = n ? Math.round(startupSum / n) : 0
   const ins: Insight[] = []
-  const add = (i: Insight) => {
-    if (i.save > total * 0.003) ins.push({ ...i, now: Math.round(i.now), save: Math.round(i.save) })
+  const top = (id: string, p: 'b' | 's'): [string, number][] =>
+    [...(who.get(id) ?? new Map()).entries()].filter(([k]) => k[0] === p).map(([k, v]): [string, number] => [k.slice(2), Math.round(v)]).sort((x, y) => y[1] - x[1]).slice(0, 4)
+  const add = (i: Insight, whoId = i.id) => {
+    if (i.save > total * 0.003) ins.push({ ...i, now: Math.round(i.now), save: Math.round(i.save), bots: top(whoId, 'b'), stations: top(whoId, 's') })
   }
+  const names = (id: string, p: 'b' | 's', k = 2) => top(id, p).slice(0, k).map((x) => x[0]).join(' and ')
   const startup = get('Startup context')
   if (startup) {
-    const big = startupByBot[0]
     add({
-      id: 'startup', cat: 'Startup context', now: startup, save: startup * 0.2,
+      id: 'startup', cat: 'Startup context', now: startup, save: startup * 0.2, effort: 'medium',
       title: 'Trim the start-up context',
-      detail: `Every call re-reads the first ${M(startupAvg)} tokens (system prompt, tool list, rules, the task)` +
-        (big ? `; ${big.key} starts at ${M(big.avg)}.` : '.') + ' Cutting a fifth of it (fewer tools and MCP servers, shorter rules files) saves about this much.'
+      detail: `Every call re-reads the first ${M(startupAvg)} tokens of its run (system prompt, tool list, rules, the task). It is ${p0(startup / total)} of all tokens. Cutting a fifth of it saves about this much.`,
+      steps: [
+        'Turn off MCP servers and skills a bot never uses in its runs.',
+        'Shorten rules files (AGENTS.md, CLAUDE.md, the soul): link to long sections instead of including them.',
+        'Keep the task prompt to what this run needs; leave history in files the bot can read on demand.'
+      ]
     })
   }
+  // A bot whose start-up context is far above the others pays for it on every call.
+  const sorted = startupByBot.map((b) => b.avg).sort((x, y) => x - y)
+  const med = sorted.length ? sorted[Math.floor(sorted.length / 2)] : 0
+  for (const b of startupByBot.slice(0, 3)) {
+    if (!med || b.avg < med * 1.4 || b.sessions < 3) continue
+    const paid = (who.get('startup')?.get('b|' + b.key) ?? 0)
+    add({
+      id: 'startup-' + b.key, cat: 'Startup context', now: paid, save: paid * (1 - med / b.avg), effort: 'quick',
+      title: `Bring ${b.key}'s start-up down to the others'`,
+      detail: `${b.key} starts each run at ${M(b.avg)} tokens; the middle bot starts at ${M(med)}. Every call of its ${b.sessions} runs pays the difference.`,
+      steps: [`Compare ${b.key}'s tool list, MCP servers and soul with a lean bot's and remove what it does not use.`, 'Move long reference text out of the soul into a file it reads only when needed.']
+    }, 'startup')
+    const last = ins[ins.length - 1]
+    if (last?.id === 'startup-' + b.key) ((last.bots = [[b.key, Math.round(paid)]]), (last.stations = []))
+  }
   const lists = get('Harness lists', 'Tool list') + get('Harness lists', 'MCP instructions') + get('Harness lists', 'Skill list')
-  if (lists) add({ id: 'lists', cat: 'Harness lists', key: 'Tool list', now: lists, save: lists * 0.5, title: 'Load fewer tools mid-run', detail: 'Tool, MCP and skill lists announced during the run stay in the context. Turning off servers and skills a bot never uses halves this.' })
-  const dumps = shellSum((k) => /^(sed|cat|head|tail|nl|less|bat|awk)$/.test(k))
-  if (dumps) add({ id: 'dumps', cat: 'Shell output', key: 'sed', now: dumps, save: dumps * 0.5, title: 'Print less of each file', detail: 'sed/cat/head/tail output is re-read by every later call. Print only the lines needed (grep -n, then a narrow range) to roughly halve it.' })
+  if (lists) add({ id: 'lists', cat: 'Harness lists', key: 'Tool list', now: lists, save: lists * 0.5, effort: 'quick', title: 'Load fewer tools mid-run',
+    detail: 'Tool, MCP and skill lists announced during a run stay in its context and are re-read by every later call.',
+    steps: ['Disable MCP servers and plugins the bots do not call (check the Tool list and MCP instructions rows in Where tokens go).', 'Prefer deferred tool loading so only the tools a run asks for are listed.'] })
+  const dumps = shellSum((k) => DUMPS.test(k))
+  if (dumps) add({ id: 'dumps', cat: 'Shell output', key: 'sed', now: dumps, save: dumps * 0.5, effort: 'quick', title: 'Print less of each file',
+    detail: `sed/cat/head/tail output is ${p0(dumps / total)} of all tokens: every later call re-reads it${names('dumps', 's') ? '. Most of it comes from ' + names('dumps', 's') : ''}.`,
+    steps: ['Find the line first (grep -n), then print a narrow range around it.', 'Add a line to the playbook or soul: never cat whole files; read only the section needed.', 'For logs, print the tail or the matching lines, not the whole file.'] })
   const gh = shellSum((k) => k.startsWith('gh'))
-  if (gh) add({ id: 'gh', cat: 'Shell output', key: 'gh pr', now: gh, save: gh * 0.4, title: 'Ask GitHub for less', detail: 'gh output (PR diffs, issue bodies, comment threads) is large. --json with --jq for just the fields needed, and diffs of the changed files only, save about 40%.' })
+  if (gh) add({ id: 'gh', cat: 'Shell output', key: 'gh pr', now: gh, save: gh * 0.4, effort: 'quick', title: 'Ask GitHub for less',
+    detail: `gh output (PR diffs, issue bodies, comment threads) is ${p0(gh / total)} of all tokens${names('gh', 's') ? ', mostly in ' + names('gh', 's') : ''}.`,
+    steps: ['Use --json with --jq to fetch only the fields a station needs.', 'Diff only the changed files that matter (gh pr diff --name-only first).', 'Wrap the common reads in a script that prints a short summary.'] })
   const topFile = files.sort((a, b) => b.total - a.total)[0]
-  if (topFile && topFile.total > total * 0.005) add({ id: 'file', cat: 'File reads', key: topFile.key, now: topFile.total, save: topFile.total * 0.5, title: `Split ${topFile.key}`, detail: `${topFile.key} is the most re-read file (${M(topFile.fresh)} read, ${M(topFile.total)} paid). Reading only the section a station needs halves it.` })
+  if (topFile && topFile.total > total * 0.005) add({ id: 'file', cat: 'File reads', key: topFile.key, now: topFile.total, save: topFile.total * 0.5, effort: 'medium', title: `Split ${topFile.key}`,
+    detail: `${topFile.key} is the most re-read file: ${M(topFile.fresh)} read, ${M(topFile.total)} paid${names('file:' + topFile.key, 's') ? ', mostly by ' + names('file:' + topFile.key, 's') : ''}.`,
+    steps: [`Split ${topFile.key} into one file per station, or add a short index at the top.`, 'Tell each station which section to read instead of the whole file.'] }, 'file:' + topFile.key)
   const thinking = get('Own earlier output', 'Thinking') + get('Output', 'Thinking')
-  if (thinking) add({ id: 'thinking', cat: 'Own earlier output', key: 'Thinking', now: thinking, save: thinking * 0.3, title: 'Lower the thinking effort', detail: 'Thinking is written once and re-read by later calls. A lower effort setting for routine stations cuts about 30%.' })
-  if (longTail) add({ id: 'long', cat: '', now: longTail, save: longTail * 0.5, title: 'Keep runs short', detail: `${longRuns} runs went past 60 calls; those later calls carried ${M(longTail)} of accumulated context. One piece of work per run, or a fresh run for the next piece, saves about half.` })
-  if (noreplyTokens) add({ id: 'noreply', cat: 'Startup context', now: noreplyTokens, save: noreplyTokens * 0.9, title: 'Check for work before starting a model', detail: 'Runs that ended with NO_REPLY found no work. A script precheck that exits before the model starts saves nearly all of it.' })
+  if (thinking) add({ id: 'thinking', cat: 'Own earlier output', key: 'Thinking', now: thinking, save: thinking * 0.3, effort: 'quick', title: 'Lower the thinking effort',
+    detail: `Thinking is written once and re-read by later calls${names('thinking', 's') ? '; ' + names('thinking', 's') + ' think the most' : ''}.`,
+    steps: ['Set a lower effort for routine stations (scheduler, shipper, QA reruns).', 'Keep high effort for review, architecture and hard builds.'] })
+  if (longTail) add({ id: 'long', cat: '', now: longTail, save: longTail * 0.5, effort: 'bigger', title: 'Keep runs short',
+    detail: `${longRuns} runs went past 60 calls; those later calls carried ${M(longTail)} of piled-up context${names('long', 's') ? ', mostly in ' + names('long', 's') : ''}.`,
+    steps: ['One piece of work per run: end the run and start a fresh one for the next piece.', 'Hand long chats off to a new run with a short summary instead of continuing.', 'Set a call budget per station and stop at it.'] })
+  const compact = get('Compacted summary')
+  if (compact > total * 0.02) add({ id: 'compact', cat: 'Compacted summary', now: compact, save: compact * 0.5, effort: 'bigger', title: 'Avoid compactions',
+    detail: `${compactions} compactions; each summary is then re-read by every later call (${p0(compact / total)} of all tokens).`,
+    steps: ['A run that compacts is doing too much: split the work into separate runs.', 'Start a fresh run with a short hand-off note instead of continuing past the limit.'] })
+  if (noreplyTokens) add({ id: 'noreply', cat: 'Startup context', now: noreplyTokens, save: noreplyTokens * 0.9, effort: 'quick', title: 'Check for work before starting a model',
+    detail: `Runs that ended with NO_REPLY found no work but still loaded their whole start-up context${names('noreply', 's') ? '. Most are ' + names('noreply', 's') : ''}.`,
+    steps: ['Add a script precheck to those stations that exits before the model starts when there is nothing to do.', 'Run them less often, or only when their queue changes.'] })
   return {
     total, calls, sessions: n, startupAvg, rereadShare: total ? 1 - fresh / total : 0, compactions,
     cats, files: files.slice(0, 15), startupByBot, insights: ins.sort((a, b) => b.save - a.save), filter

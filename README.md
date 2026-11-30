@@ -17,6 +17,16 @@ timeline of tokens and calls, and the top bots, models and runs.
 
 <img src="docs/images/usage.jpg" alt="Usage view" width="100%">
 
+## Optimize
+
+Saving ideas ranked by the tokens they would save, worked out from the numbers above: runs that
+found no work, long runs, start-up context, file dumps, tool lists, compactions, thinking, GitHub
+output. Each idea shows how hard it is to fix, the bots and stations that pay for it, and the steps
+to take. Click a bot to see only its ideas. **Did it work?** compares tokens per run in the 3 days
+before and after each change you note.
+
+<img src="docs/images/optimize.jpg" alt="Optimize view" width="100%">
+
 ## Where tokens go
 
 Every category (start-up context, shell output, harness lists, own earlier output, prompts, file

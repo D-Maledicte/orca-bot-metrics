@@ -13,6 +13,12 @@ test('answers the panel with a summary and keeps dated notes in storage', async 
     const s = await worker.request('metrics.get', { days: 7 })
     assert.equal(s.totals.sessions, 2)
     assert.equal(s.flows.length, 1)
+    // Saving ideas name concrete steps and who pays: the Codex QA run found no work.
+    const noreply = s.where.insights.find((i: any) => i.id === 'noreply')
+    assert.ok(noreply && noreply.steps.length > 0 && noreply.effort === 'quick')
+    assert.deepEqual(noreply.stations.map((x: [string, number]) => x[0]), ['QA'])
+    const startup = s.where.insights.find((i: any) => i.id === 'startup')
+    assert.ok(startup && startup.bots.length === 2)
     const one = await worker.request('session.get', { id: 's-claude' })
     assert.equal(one?.steps.length, 2)
     assert.equal(one?.bot, 'Gilfoyle')

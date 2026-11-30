@@ -181,6 +181,30 @@
   .live.on i { animation: blink 1.4s infinite; }
   @keyframes blink { 50% { opacity: 0.25; } }
 
+  /* optimize */
+  .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 14px; margin-bottom: 14px; }
+  .idea { background: var(--pn); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px 14px 20px; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 10px; }
+  .idea::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--c); }
+  .idea .top { display: flex; align-items: flex-start; gap: 12px; }
+  .idea .rank { font-family: var(--mono); font-size: 12px; color: var(--mu); padding-top: 3px; }
+  .idea h3 { margin: 0; font-size: 15px; font-weight: 650; flex: 1; line-height: 1.3; }
+  .idea .save { text-align: right; flex: none; }
+  .idea .save b { display: block; font-family: var(--mono); font-size: 22px; color: var(--grn); line-height: 1.1; }
+  .idea .save span { font-size: 11px; color: var(--mu); }
+  .idea p { margin: 0; color: var(--tx2); font-size: 12.5px; line-height: 1.5; }
+  .idea ol { margin: 0; padding-left: 20px; font-size: 12.5px; line-height: 1.55; }
+  .idea ol li::marker { color: var(--org); font-family: var(--mono); font-weight: 700; }
+  .idea .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: auto; }
+  .who { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; padding: 2px 8px 2px 4px; border-radius: 999px; background: var(--pn2); border: 1px solid var(--line); cursor: pointer; }
+  .who i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 8.5px; font-weight: 800; color: #111; font-style: normal; }
+  .who b { font-family: var(--mono); font-weight: 600; color: var(--yel); }
+  .who.st { padding-left: 8px; }
+  .eff { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 7px; border-radius: 999px; border: 1px solid; }
+  .linkb { border: 0; background: none; color: var(--tea); cursor: pointer; font-weight: 600; padding: 0; font-size: 12px; margin-left: auto; }
+  .gauge { display: flex; height: 16px; border-radius: 4px; overflow: hidden; background: var(--pn2); margin: 6px 0 8px; }
+  .gauge i { display: block; height: 100%; }
+  .bigline { font-size: 15px; color: var(--tx2); margin: 0; }
+  .bigline b { font-family: var(--mono); color: var(--grn); font-size: 20px; }
   .empty { padding: 34px 18px; text-align: center; color: var(--mu); }
   .empty b { display: block; color: var(--tx); margin-bottom: 6px; font-size: 14px; }
   .empty code, p code { font-family: var(--mono); font-size: 11.5px; color: var(--tea); }
@@ -236,10 +260,11 @@
     notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h6"/></svg>',
     refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 11a8 8 0 0 0-14.6-4.4M4 4v4h4M4 13a8 8 0 0 0 14.6 4.4M20 20v-4h-4"/></svg>',
     fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    optimize: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>'
   }
-  const VIEWS = [['usage', 'Usage'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
+  const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
 
   const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
   const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false }
@@ -355,7 +380,7 @@
         <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body()}</div>
         <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
-          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
+          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
       </div>`
   }
   function body() {
@@ -367,6 +392,7 @@
     }
     if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.</p>`))
     switch (S.view) {
+      case 'optimize': return optimizeView(d)
       case 'where': return whereView(d)
       case 'runs': return S.sess ? replay() : runsView(d)
       case 'prs': return prsView(d)
@@ -391,7 +417,7 @@
     h += panel('Where tokens go', 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">All categories and what to change →</button></div>`)
     h += `<div class="two">${panel('Top bots', 'var(--grn)', botsTable(d))}${panel('Top models', 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
     h += panel('Top runs', 'var(--red)', runsTable(d.top.slice(0, 8)), 'click to replay')
-    if (w.insights.length) h += panel('Biggest savings', 'var(--yel)', savingsTable(w.insights.slice(0, 4)))
+    if (w.insights.length) h += panel('Biggest savings', 'var(--yel)', savingsTable(w.insights.slice(0, 4)) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="optimize">Every idea with what to do →</button></div>`)
     return h
   }
   const kpi = (c, l, v, s) => `<div class="kpi" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`
@@ -484,9 +510,69 @@
   }
   function savingsTable(list) {
     return `<div class="tbl" style="--cols:minmax(200px,1fr) 66px 76px"><div class="h"><span>Change</span><span class="num">Now</span><span class="num">Save ≈</span></div>
-      ${list.map((i) => `<div class="r wrap click" ${i.id === 'noreply' || i.id === 'long' ? 'data-act="view" data-v="runs"' : `data-act="gocat" data-c="${esc(i.cat)}"`} style="--w:${pct(i.save, list[0].save) * 0.6}%">
+      ${list.map((i) => `<div class="r wrap click" data-act="view" data-v="optimize" style="--w:${pct(i.save, list[0].save) * 0.6}%">
         <span><span class="kind" style="color:var(--tx)"><i class="sw" style="background:${cc(i.cat)}"></i>${esc(i.title)}</span><div class="sub">${esc(i.detail)}</div></span>
         <span class="num">${fmt(i.now)}</span><span class="num g" style="font-weight:700">${fmt(i.save)}</span></div>`).join('')}</div>`
+  }
+
+  // ---------- optimize ----------
+  const EFF = { quick: ['Quick fix', 'var(--grn)'], medium: ['Some work', 'var(--yel)'], bigger: ['Bigger change', 'var(--org)'] }
+  function optimizeView(d) {
+    const w = d.where, ins = w.insights
+    if (!ins.length) return panel('Optimize', 'var(--grn)', empty('Nothing big to cut', '<p>No saving idea is worth more than 0.3% of the tokens in this span.</p>'))
+    const save = ins.reduce((a, i) => a + i.save, 0)
+    const quick = ins.filter((i) => i.effort === 'quick').reduce((a, i) => a + i.save, 0)
+    const span = S.days === 1 ? 'today' : 'in ' + S.days + ' days'
+    // Ideas overlap (a long run also has a big start-up), so the total is capped and called rough.
+    const cap = Math.min(save, w.total * 0.8)
+    let h = `<div class="kpis">
+      ${kpi('var(--grn)', 'Could save', fmt(cap), `≈ ${p1(pct(cap, w.total))} of ${fmt(w.total)} ${span}`)}
+      ${kpi('var(--tea)', 'Quick fixes', fmt(Math.min(quick, cap)), `${ins.filter((i) => i.effort === 'quick').length} ideas, mostly settings and prompts`)}
+      ${kpi('var(--yel)', 'Biggest idea', fmt(ins[0].save), esc(ins[0].title))}
+      ${kpi('var(--blu)', 'Ideas', String(ins.length), 'ranked by tokens saved')}
+    </div>`
+    const gauge = ins.map((i) => `<i style="width:${pct(i.save, w.total)}%;background:${EFF[i.effort || 'medium'][1]};opacity:${0.95 - ins.indexOf(i) * 0.06}" data-tip="${esc(i.title)}\nsaves ≈ ${fmt(i.save)}"></i>`).join('')
+    h += panel('Where the savings are', 'var(--grn)', `<p class="bigline">Doing all of these would cut roughly <b>${fmt(cap)}</b> tokens ${span}. Start with the quick fixes: they are settings, prompts and small scripts.</p>
+      <div class="gauge">${gauge}<i style="flex:1;background:transparent"></i></div>
+      <div class="legend"><span><i class="sw" style="background:var(--grn)"></i>Quick fix</span><span><i class="sw" style="background:var(--yel)"></i>Some work</span><span><i class="sw" style="background:var(--org)"></i>Bigger change</span><span class="mu">bar = all tokens ${span}</span></div>`, 'rough estimates · ideas overlap', true)
+    h += `<div class="ideas">${ins.map((i, n) => ideaCard(i, n, w.total)).join('')}</div>`
+    h += didItWork(d)
+    return h
+  }
+  function ideaCard(i, n, tot) {
+    const [lab, col] = EFF[i.effort || 'medium']
+    const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(b)} pays ${fmt(v)} of this\nclick to see only ${esc(b)}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${esc(b)} <b>${fmt(v)}</b></span>`).join('')
+    const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="station ${esc(k)}: ${fmt(v)}">${esc(k)} <b>${fmt(v)}</b></span>`).join('')
+    const see = i.id === 'noreply' || i.id === 'long' ? `data-act="view" data-v="runs"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
+    return `<article class="idea" style="--c:${col}">
+      <div class="top"><span class="rank">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}<div style="margin-top:6px"><span class="eff" style="color:${col}">${lab}</span></div></h3>
+        <div class="save"><b>−${fmt(i.save)}</b><span>of ${fmt(i.now)} now · ${p1(pct(i.save, tot))}</span></div></div>
+      <p>${esc(i.detail)}</p>
+      ${i.steps && i.steps.length ? `<ol>${i.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
+      <div class="meta">${bots}${sts}${see ? `<button class="linkb" ${see}>See the tokens →</button>` : ''}</div></article>`
+  }
+  function didItWork(d) {
+    const days = new Map(d.byDay.map((g) => [g.key, g]))
+    const per = (from, n) => {
+      let t = 0, r = 0
+      for (let k = 0; k < n; k++) { const g = days.get(dayAdd(from, k)); if (g) { t += g.total; r += g.sessions } }
+      return r ? t / r : null
+    }
+    const rows = d.markers.slice().reverse().map((m) => {
+      const before = per(dayAdd(m.day, -3), 3), after = per(m.day, 3)
+      const early = dayAdd(m.day, 1) > d.to
+      const ch = before && after && !early ? pct(after - before, before) : null
+      return `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><span class="num">${before == null ? '–' : fmt(before)}</span><span class="num">${after == null ? '–' : fmt(after)}</span>
+        <span class="num" style="font-weight:700;color:${ch == null ? 'var(--mu)' : ch < 0 ? 'var(--grn)' : 'var(--red)'}">${early ? 'too early' : ch == null ? 'not enough days' : (ch < 0 ? '▼ ' : '▲ ') + Math.abs(ch).toFixed(0) + '%'}</span></div>`
+    }).join('')
+    return panel('Did it work?', 'var(--vio)', d.markers.length
+      ? `<div class="tbl" style="--cols:96px minmax(140px,1fr) 80px 80px 120px;--ncols:84px minmax(90px,1fr) 60px 60px 90px"><div class="h"><span>Day</span><span>Change</span><span class="num">Before</span><span class="num">After</span><span class="num">Per run</span></div>${rows}</div>`
+      : `<div class="bd"><p class="mu" style="margin:0">When you make one of these changes, add a line in <button class="linkb" style="margin:0" data-act="view" data-v="notes">Notes</button>. This table then compares tokens per run in the 3 days before and after it.</p></div>`, 'tokens per run, 3 days before vs. 3 days from the change')
+  }
+  function dayAdd(day, k) {
+    const t = new Date(day + 'T12:00:00')
+    t.setDate(t.getDate() + k)
+    return t.getFullYear() + '-' + p2(t.getMonth() + 1) + '-' + p2(t.getDate())
   }
 
   // ---------- where ----------
@@ -871,7 +957,7 @@
     if (a === 'toggle') { S.open[el.dataset.c] = !S.open[el.dataset.c]; S.view === 'where' || S.view === 'usage' ? render() : go('where'); return }
     if (a === 'gocat') { S.open[el.dataset.c] = true; S.view === 'where' ? render() : go('where'); return }
     if (a === 'small') { S.small = !S.small; render(); return }
-    if (a === 'filter') { S.filter = { ...S.filter, [el.dataset.k]: el.dataset.v }; S.view = 'where'; S.anim = true; load(false); return }
+    if (a === 'filter') { S.filter = { ...S.filter, [el.dataset.k]: el.dataset.v }; if (S.view !== 'optimize') S.view = 'where'; S.anim = true; load(false); return }
     if (a === 'unfilter') { const f = { ...S.filter }; delete f[el.dataset.k]; S.filter = f; load(false); return }
     if (a === 'session') { if (!drag.moved) openSession(el.dataset.id); return }
     if (a === 'unsession') { stopReplay(); S.sess = null; S.anim = true; render(); return }
@@ -947,6 +1033,7 @@
     const k = e.key
     if (k >= '1' && k <= '3') { if (S.view === 'canvas') { C.hours = [6, 24, 72][k - 1]; C.T = null; loadCanvas(false) } else { S.days = [1, 7, 14][k - 1]; load(false) } }
     else if (k === 'u') go('usage')
+    else if (k === 'o') go('optimize')
     else if (k === 'w') go('where')
     else if (k === 'c') go('canvas')
     else if (k === 'r') go('runs')
