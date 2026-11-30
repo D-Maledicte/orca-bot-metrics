@@ -18,6 +18,13 @@ The `orca` command ships inside the app. If it is not on your `PATH`, use
 
 ## 1. Install
 
+**From the app:** open **Settings → Plugins**. Once Bot Metrics is listed in the community
+directory, find it there. Until then, choose **Add plugin → From a Git URL…**, paste
+`https://github.com/ngoclinh93qt/orca-bot-metrics#v0.1.0` and choose **Install**. Orca shows what the
+plugin can access before it runs. Review it, then enable the plugin.
+
+**From the terminal:**
+
 ```sh
 orca plugin install ngoclinh93qt/orca-bot-metrics
 ```
