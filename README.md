@@ -10,6 +10,28 @@ things again: the start-up context, the output of every command it ran, its own 
 Bot Metrics splits each call's tokens over what that context held, then adds it up per bot,
 station, PR and run. The pictures show a real week of the bot team that builds Puff.
 
+## Install
+
+```sh
+orca plugin install ngoclinh93qt/orca-bot-metrics      # shows what it may do and a fingerprint
+orca plugin install ngoclinh93qt/orca-bot-metrics --approve <fingerprint>
+orca plugin open ngoclinh93qt.bot-metrics --panel bot-metrics
+```
+
+Needs Orca 1.4.246 or newer and bots that run Claude Code or Codex. The full guide, with the
+Canvas set-up, updates and troubleshooting, is in [docs/INSTALL.md](docs/INSTALL.md).
+
+## Made for Orca Bot Factory
+
+Bot Metrics works with any Orca bots, but it shines next to
+**[Orca Bot Factory](https://github.com/ngoclinh93qt/orca-bot-factory)**: a team of nine bots that
+picks up GitHub issues, builds, reviews, tests and ships a real app. The factory writes the run log
+that powers the Canvas and PR views. Bot Metrics then tells you what each station costs and what to
+change. Run the factory, watch it here, apply the ideas from Optimize, and check them under
+**Did it work?**
+
+<a href="https://github.com/ngoclinh93qt/orca-bot-factory"><img src="docs/images/factory.jpg" alt="Orca Bot Factory" width="100%"></a>
+
 ## Usage
 
 Tokens, calls, how much was re-reading, start-up context per run and runs that found no work, a
@@ -94,6 +116,8 @@ a file's base name), never prompt or reply text.
 - `panel/index.html` is the panel: one file, no network, dark and light themes following Orca
 
 ## Develop
+
+See [docs/INSTALL.md](docs/INSTALL.md#from-source) for running from a clone.
 
 ```sh
 orca plugin test .          # attribution, collector and worker tests
