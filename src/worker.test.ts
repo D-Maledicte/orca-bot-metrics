@@ -1,0 +1,36 @@
+// Runs src/worker.ts's activate(orca) over a mock host, reading a made-up home folder.
+import * as fs from 'node:fs'
+import { assert, mockHost, mountWorker, test } from 'orca/testing'
+import { makeHome } from './fixture'
+
+test('answers the panel with a summary and keeps dated notes in storage', async () => {
+  const { home } = makeHome(Date.now())
+  process.env.BOT_METRICS_HOME = home
+  try {
+    const main = await import('./worker')
+    const host = mockHost()
+    const worker = await mountWorker(main, { host })
+    const s = await worker.request('metrics.get', { days: 7 })
+    assert.equal(s.totals.sessions, 2)
+    assert.equal(s.flows.length, 1)
+    const one = await worker.request('session.get', { id: 's-claude' })
+    assert.equal(one?.steps.length, 2)
+    assert.equal(one?.bot, 'Gilfoyle')
+    assert.equal(await worker.request('session.get', { id: 'nope' }), null)
+    const cv = await worker.request('canvas.get', { hours: 24 })
+    assert.equal(cv.tasks.length, 1)
+    assert.ok(s.series.tokens.reduce((a: number, b: number) => a + b, 0) > 0)
+    const only = await worker.request('metrics.get', { days: 7, filter: { bot: 'Gilfoyle' } })
+    assert.equal(only.where.sessions, 1)
+    await worker.request('markers.add', { label: '  QA moved to Sol  ', day: '2026-11-30' })
+    const again = await worker.request('metrics.get', { days: 7 })
+    assert.deepEqual(again.markers, [{ day: '2026-11-30', label: 'QA moved to Sol' }])
+    await worker.request('markers.remove', { day: '2026-11-30', label: 'QA moved to Sol' })
+    assert.deepEqual((await worker.request('metrics.get', { days: 7 })).markers, [])
+    assert.deepEqual(worker.refusals, [])
+    await worker.deactivate()
+  } finally {
+    delete process.env.BOT_METRICS_HOME
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})

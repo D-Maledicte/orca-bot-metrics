@@ -1,0 +1,28 @@
+{
+  "manifestVersion": 2,
+  "id": "bot-metrics",
+  "name": "Bot Metrics",
+  "version": "0.1.0",
+  "description": "See where your agents' tokens go: start-up context, tool output, re-reads and runs that found no work, per bot, station, PR and run, with a replay of every model call. Reads Claude Code and Codex transcripts on this machine; sends nothing anywhere.",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "panels": [
+      {
+        "id": "bot-metrics",
+        "title": "Bot Metrics",
+        "icon": "gauge",
+        "entry": "panel/index.html"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    }
+  ]
+}

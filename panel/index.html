@@ -1,0 +1,984 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bot Metrics</title>
+<style>
+  /* Console look: dark by default, a light variant when Orca says so. */
+  :root {
+    --bg: #131722; --rail: #10131c; --pn: #181d2a; --pn2: #1e2434; --row: #232b3f; --line: #283047; --line2: #323b56;
+    --tx: #d6dae4; --tx2: #aab1c2; --mu: #737b90;
+    --yel: #f2c94c; --tea: #3dd6c6; --grn: #4ade80; --pnk: #e86bd6; --org: #f08a4b; --blu: #5b8cff; --red: #ef5b5b; --vio: #a78bfa;
+    --barbg: rgba(91, 140, 255, 0.13);
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  html.light {
+    --bg: #f4f5f8; --rail: #eceef3; --pn: #ffffff; --pn2: #f7f8fb; --row: #eef1f7; --line: #e1e4ec; --line2: #d3d8e3;
+    --tx: #1b2030; --tx2: #3f4659; --mu: #747b8e;
+    --yel: #a8770a; --tea: #0d968a; --grn: #15924d; --pnk: #b2389f; --org: #c75c1c; --blu: #2f63d6; --red: #cf3b3b; --vio: #6b4fd1;
+    --barbg: rgba(47, 99, 214, 0.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); }
+  body { font: 13px/1.45 var(--sans); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  button, select, input { font: inherit; color: inherit; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .mu { color: var(--mu); }
+
+  /* shell */
+  .shell { display: flex; height: 100vh; }
+  .rail { width: 52px; flex: none; background: var(--rail); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; padding: 10px 0; gap: 4px; }
+  .rail .logo { width: 22px; height: 22px; margin: 2px 0 12px; }
+  .rail button { width: 38px; height: 36px; border: 0; background: none; border-radius: 9px; color: var(--mu); cursor: pointer; display: grid; place-items: center; position: relative; }
+  .rail button:hover { color: var(--tx); background: var(--pn2); }
+  .rail button.on { color: var(--org); background: var(--pn2); }
+  .rail button.on::before { content: ""; position: absolute; left: -7px; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--org); }
+  .rail svg { width: 18px; height: 18px; }
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .title { font-weight: 650; font-size: 15px; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  .title small { font-weight: 500; color: var(--mu); font-size: 12px; }
+  .sp { flex: 1; }
+  .seg { display: inline-flex; background: var(--pn); border: 1px solid var(--line); border-radius: 9px; padding: 2px; }
+  .seg button { border: 0; background: none; padding: 4px 10px; border-radius: 7px; color: var(--mu); cursor: pointer; }
+  .seg button:hover { color: var(--tx); }
+  .seg button.on { color: var(--org); background: var(--pn2); box-shadow: inset 0 0 0 1px var(--line2); font-weight: 600; }
+  .ib { width: 32px; height: 30px; border: 1px solid var(--line); background: var(--pn); border-radius: 8px; color: var(--tx2); cursor: pointer; display: grid; place-items: center; }
+  .ib:hover { color: var(--tx); border-color: var(--line2); }
+  .ib svg { width: 16px; height: 16px; }
+  .spin svg { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--pn2); border: 1px solid var(--line); font-size: 12px; }
+  .chip b { color: var(--yel); font-weight: 600; }
+  .chip button { border: 0; background: none; color: var(--mu); cursor: pointer; padding: 0 5px; }
+  .tabs { display: none; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+  .tabs button { border: 0; background: none; padding: 8px 9px; color: var(--mu); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+  .tabs button.on { color: var(--tx); border-bottom-color: var(--org); }
+  .scroll { flex: 1; overflow: auto; padding: 16px; }
+  .foot { display: flex; align-items: center; gap: 10px; padding: 7px 16px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--mu); white-space: nowrap; overflow: hidden; }
+  .pill { color: var(--grn); border: 1px solid var(--line2); border-radius: 999px; padding: 1px 8px; font-weight: 600; letter-spacing: 0.04em; font-size: 10.5px; }
+  .keys-hint { display: flex; gap: 10px; margin-left: auto; }
+  .keys-hint kbd { font-family: var(--mono); font-size: 10.5px; color: var(--org); border: 1px solid var(--line2); border-radius: 4px; padding: 0 4px; margin-right: 4px; background: var(--pn); }
+  @media (max-width: 720px) {
+    .rail { display: none; }
+    .tabs { display: flex; }
+    .scroll { padding: 12px; }
+    .keys-hint { display: none; }
+    .hide-n { display: none !important; }
+    body .tbl .h, body .tbl .r { grid-template-columns: var(--ncols, var(--cols)); gap: 8px; padding: 0 10px; }
+    body .cvwrap { height: 330px; }
+  }
+
+  /* panels */
+  .pn { background: var(--pn); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 14px; overflow: hidden; }
+  .pn > header { display: flex; align-items: center; gap: 9px; padding: 11px 14px; border-bottom: 1px solid var(--line); font-weight: 650; font-size: 11.5px; letter-spacing: 0.09em; text-transform: uppercase; }
+  .pn > header i { width: 3px; height: 13px; border-radius: 2px; background: var(--c, var(--tea)); }
+  .pn > header .t { color: var(--c, var(--tea)); }
+  .pn > header .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--mu); font-size: 12px; }
+  .pn .bd { padding: 12px 14px; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 14px; }
+  .two .pn { margin-bottom: 0; }
+  .gap { height: 14px; }
+
+  /* kpis */
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(146px, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi { background: var(--pn); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px 12px 18px; position: relative; overflow: hidden; }
+  .kpi::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c); }
+  .kpi .l { font-size: 11px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--tx2); font-weight: 600; }
+  .kpi .v { font-family: var(--mono); font-size: 25px; font-weight: 700; color: var(--yel); letter-spacing: -0.02em; margin-top: 3px; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kpi .s { font-size: 11.5px; color: var(--mu); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .up { color: var(--red); } .down { color: var(--grn); }
+
+  /* timeline */
+  .tl { display: grid; grid-template-columns: 1fr 260px; gap: 14px; align-items: stretch; }
+  @media (max-width: 900px) { .tl { grid-template-columns: 1fr; } }
+  .chart svg { width: 100%; height: 150px; display: block; overflow: visible; }
+  .axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10.5px; color: var(--mu); margin-top: 6px; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stats > div { background: var(--pn2); padding: 9px 12px; }
+  .stats .l { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--mu); }
+  .stats .v { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--yel); }
+  .stats .v.w { color: var(--tx); }
+
+  /* grid tables */
+  .tbl { font-size: 12.5px; }
+  .tbl .h, .tbl .r { display: grid; grid-template-columns: var(--cols); gap: 10px; align-items: center; padding: 0 12px; }
+  .tbl .h { font-size: 10.5px; letter-spacing: 0.09em; text-transform: uppercase; color: var(--tx2); font-weight: 600; padding-top: 10px; padding-bottom: 8px; }
+  .tbl .r { min-height: 36px; border-top: 1px solid var(--line); font-family: var(--mono); font-variant-numeric: tabular-nums; position: relative;
+    background: linear-gradient(90deg, var(--barbg) var(--w, 0%), transparent var(--w, 0%)); }
+  .tbl .r.click { cursor: pointer; }
+  .tbl .r.click:hover { background-color: var(--row); }
+  .tbl .r > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tbl .num { text-align: right; }
+  .tbl .y { color: var(--yel); }
+  .tbl .g { color: var(--grn); }
+  .tbl .s { color: var(--mu); }
+  .tbl .sub { font-family: var(--sans); font-size: 11.5px; color: var(--mu); white-space: normal; line-height: 1.35; margin-top: 2px; }
+  .tbl .r.wrap { padding-top: 9px; padding-bottom: 9px; }
+  .tbl .r.wrap > :first-child { white-space: normal; }
+  .tag { display: inline-block; font-family: var(--sans); font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--mu); margin-left: 5px; line-height: 16px; }
+  .tag.warn { color: var(--org); border-color: rgba(240, 138, 75, 0.45); }
+  .tag.ok { color: var(--grn); border-color: rgba(74, 222, 128, 0.4); }
+  .segbar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; gap: 1px; }
+  .segbar i { display: block; height: 100%; }
+  .sw { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 7px; flex: none; }
+  .kind { display: flex; align-items: center; font-family: var(--sans); font-weight: 600; }
+  .kind .chev { color: var(--mu); width: 12px; font-size: 9px; transition: transform 0.15s; }
+  .r.open .chev { transform: rotate(90deg); }
+  .sub-r { background-color: var(--pn2) !important; }
+  .sub-r > :first-child { padding-left: 27px; color: var(--tx2); }
+
+  .stack { display: flex; height: 14px; border-radius: 3px; overflow: hidden; gap: 1px; background: var(--pn2); }
+  .stack i { display: block; height: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 5px 14px; margin-top: 10px; font-size: 12px; color: var(--tx2); }
+  .legend span { display: inline-flex; align-items: center; cursor: pointer; }
+  .legend b { font-family: var(--mono); font-weight: 600; color: var(--yel); margin-left: 6px; font-size: 11.5px; }
+
+  .lede { font-size: 13.5px; color: var(--tx2); margin: 0 0 14px; }
+  .lede b { color: var(--yel); font-family: var(--mono); font-weight: 700; }
+
+  /* replay */
+  .back { border: 0; background: none; color: var(--tea); cursor: pointer; padding: 0; margin-bottom: 10px; font-weight: 600; }
+  .rp svg { width: 100%; height: 210px; display: block; cursor: crosshair; }
+  .ctl { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .play { border: 0; background: var(--org); color: #111; border-radius: 999px; width: 30px; height: 30px; cursor: pointer; display: grid; place-items: center; font-size: 11px; flex: none; }
+  .callinfo { font-size: 12.5px; min-height: 52px; margin-top: 8px; }
+  .callinfo .adds { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 4px; font-family: var(--mono); font-size: 11.5px; }
+  .callinfo .adds span { display: inline-flex; align-items: center; }
+
+  /* canvas */
+  .cvwrap { position: relative; height: 470px; background:
+      radial-gradient(circle, var(--line) 1px, transparent 1.2px) 0 0 / 22px 22px, var(--bg); border-bottom: 1px solid var(--line); overflow: hidden; }
+  #cv { width: 100%; height: 100%; display: block; cursor: grab; user-select: none; }
+  #cv.drag { cursor: grabbing; }
+  #cv text { font-family: var(--sans); fill: var(--tx); }
+  #cv text.mono { font-family: var(--mono); }
+  .cvtools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+  .cvlegend { position: absolute; left: 12px; top: 10px; display: flex; gap: 12px; font-size: 11px; color: var(--mu); background: var(--pn); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; }
+  .cvlegend span { display: inline-flex; align-items: center; gap: 5px; }
+  .lanes { position: relative; padding: 8px 14px 12px; }
+  .lane { display: grid; grid-template-columns: 92px 1fr; align-items: center; height: 22px; }
+  .lane .nm { font-size: 11.5px; color: var(--tx2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+  .lane .nm i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .lane .tr { position: relative; height: 12px; background: var(--pn2); border-radius: 3px; }
+  .lane .tr b { position: absolute; top: 0; height: 100%; border-radius: 2px; min-width: 2px; cursor: pointer; }
+  .lane .tr b.nr { opacity: 0.35; }
+  .lane .tr b:hover { outline: 1px solid var(--tx); }
+  .tscale { display: grid; grid-template-columns: 92px 1fr; font-family: var(--mono); font-size: 10px; color: var(--mu); margin-top: 4px; }
+  .tscale div { display: flex; justify-content: space-between; }
+  .ticks { position: relative; height: 12px; margin-left: 92px; }
+  .ticks i { position: absolute; top: 3px; width: 6px; height: 6px; border-radius: 50%; transform: translateX(-3px); }
+  .scrub { position: absolute; top: 0; bottom: 0; left: calc(14px + 92px); right: 14px; cursor: ew-resize; }
+  .cursor { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--org); pointer-events: none; box-shadow: 0 0 0 3px rgba(240, 138, 75, 0.15); }
+  .cursor::after { content: attr(data-t); position: absolute; top: -2px; left: 6px; font-family: var(--mono); font-size: 10.5px; color: var(--org); white-space: nowrap; background: var(--pn); padding: 0 3px; border-radius: 3px; }
+  .cvbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  select { background: var(--pn2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--mu); cursor: pointer; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; background: none; }
+  .live.on { color: var(--grn); border-color: rgba(74, 222, 128, 0.45); }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .live.on i { animation: blink 1.4s infinite; }
+  @keyframes blink { 50% { opacity: 0.25; } }
+
+  .empty { padding: 34px 18px; text-align: center; color: var(--mu); }
+  .empty b { display: block; color: var(--tx); margin-bottom: 6px; font-size: 14px; }
+  .empty code, p code { font-family: var(--mono); font-size: 11.5px; color: var(--tea); }
+  .skel { height: 13px; border-radius: 4px; background: linear-gradient(90deg, var(--pn2), var(--row), var(--pn2)); background-size: 200% 100%; animation: sh 1.2s infinite; margin: 9px 0; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  .err { color: var(--red); margin: 0 0 12px; font-family: var(--mono); font-size: 12px; }
+  input[type=text] { background: var(--pn2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .btn { border: 1px solid var(--line2); background: var(--pn2); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+  .btn.pri { background: var(--org); border-color: var(--org); color: #111; font-weight: 600; }
+  .note-form { display: flex; gap: 8px; }
+  .note-form input { flex: 1; min-width: 0; }
+
+  #tip { position: fixed; pointer-events: none; z-index: 20; background: var(--pn2); color: var(--tx); border: 1px solid var(--line2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    font-size: 11.5px; padding: 7px 9px; border-radius: 8px; max-width: 320px; opacity: 0; transition: opacity 0.08s; white-space: pre-line; font-family: var(--mono); }
+  #tip.on { opacity: 1; }
+  .anim .pn, .anim .kpi { animation: rise 0.28s ease-out both; }
+  @keyframes rise { from { opacity: 0.001; transform: translateY(4px); } }
+</style>
+</head>
+<body>
+<div class="shell" id="app"></div>
+<div id="tip"></div>
+<script>
+(() => {
+  'use strict'
+  // Bot Metrics. Talks only to this plugin's worker: metrics.get, canvas.get, session.get, markers.*.
+
+  const CAT = {
+    'Startup context': '#5b8cff', 'Shell output': '#f08a4b', 'Harness lists': '#3dd6c6', 'Own earlier output': '#f2c94c',
+    'Prompts': '#e86bd6', 'File reads': '#4ade80', 'Compacted summary': '#a78bfa', 'Output': '#22d3ee', 'Search': '#c08457',
+    'Edits': '#9d8cf0', 'Subagents': '#d16ba5', 'Skills': '#84cc16', 'Web': '#38bdf8', 'Tool loading': '#a3a35c',
+    'MCP tools': '#f472b6', 'Other tools': '#8b93a7', 'Unexplained growth': '#5c6479'
+  }
+  const ABOUT = {
+    'Startup context': 'System prompt, tool list, rules and the task: re-read by every call of the run.',
+    'Shell output': 'What commands printed. It stays in the context, so every later call pays for it again.',
+    'Harness lists': 'Tool, MCP, skill and agent lists announced during the run.',
+    'Own earlier output': "The model's own tool calls, thinking and replies, re-read by the calls after them.",
+    'Prompts': 'Messages sent to the bot during the run.',
+    'File reads': 'Files read with the Read tool.',
+    'Compacted summary': 'The summary that replaces the context after a compaction.',
+    'Output': 'Tokens the model wrote.'
+  }
+  const STAGE = { Plan: '#a78bfa', Ready: '#5b8cff', Build: '#f08a4b', Review: '#f2c94c', QA: '#e86bd6', Ship: '#3dd6c6', Done: '#4ade80', Human: '#ef5b5b', Chat: '#8b93a7', Ops: '#94a3b8' }
+  const BOTC = ['#f08a4b', '#5b8cff', '#e86bd6', '#3dd6c6', '#f2c94c', '#a78bfa', '#4ade80', '#38bdf8', '#f472b6', '#c08457', '#84cc16', '#ef5b5b']
+  const ICON = {
+    logo: '<svg viewBox="0 0 24 24"><rect x="3" y="12" width="3.4" height="9" rx="1" fill="#f08a4b"/><rect x="8" y="7" width="3.4" height="14" rx="1" fill="#f2c94c"/><rect x="13" y="3" width="3.4" height="18" rx="1" fill="#e86bd6"/><rect x="18" y="9" width="3.4" height="12" rx="1" fill="#5b8cff"/></svg>',
+    usage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
+    where: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/><path d="m20.2 18.2 1.8 1.8"/></svg>',
+    canvas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="6" height="5" rx="1.2"/><rect x="15.5" y="4" width="6" height="5" rx="1.2"/><rect x="9" y="15" width="6" height="5" rx="1.2"/><path d="M8.5 6.5h7M5.5 9v3.5h6.5V15M18.5 9v3.5H12"/></svg>',
+    runs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M9 19V5M14 19v-7M19 19v-4"/></svg>',
+    prs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 15.8V10a3 3 0 0 0-3-3h-4m0 0 2.5-2.5M11 7l2.5 2.5"/></svg>',
+    notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h6"/></svg>',
+    refresh: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M20 11a8 8 0 0 0-14.6-4.4M4 4v4h4M4 13a8 8 0 0 0 14.6 4.4M20 20v-4h-4"/></svg>',
+    fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+    minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>'
+  }
+  const VIEWS = [['usage', 'Usage'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
+
+  const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
+  const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false }
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  function fmt(n) {
+    n = Number(n) || 0
+    const a = Math.abs(n)
+    if (a >= 1e9) return (n / 1e9).toFixed(a >= 1e10 ? 1 : 2) + 'B'
+    if (a >= 1e6) return (n / 1e6).toFixed(a >= 1e8 ? 0 : 1) + 'M'
+    if (a >= 1e3) return (n / 1e3).toFixed(a >= 1e5 ? 0 : 1) + 'K'
+    return String(Math.round(n))
+  }
+  const int = (n) => Math.round(n).toLocaleString('en-US')
+  const pct = (a, b) => (b ? (100 * a) / b : 0)
+  const p1 = (x) => (x >= 10 ? x.toFixed(0) : x.toFixed(1)) + '%'
+  const cc = (c) => CAT[c] || '#8b93a7'
+  const order = () => (S.data && S.data.cats) || Object.keys(CAT)
+  function ago(ms) {
+    if (!ms) return '–'
+    const m = Math.max(0, Math.round((Date.now() - ms) / 60000))
+    return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 2880 ? Math.round(m / 60) + 'h' : Math.round(m / 1440) + 'd'
+  }
+  const p2 = (n) => String(n).padStart(2, '0')
+  const hm = (ms) => { const d = new Date(ms); return p2(d.getHours()) + ':' + p2(d.getMinutes()) }
+  const dt = (ms) => { const d = new Date(ms); return p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + hm(ms) }
+  function botColor(name) {
+    let h = 0
+    for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+    return BOTC[h % BOTC.length]
+  }
+  const initials = (n) => n.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
+  function delta(now, prev) {
+    if (!prev) return ''
+    const d = pct(now - prev, prev)
+    return `<span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'} ${Math.abs(d).toFixed(0)}%</span> vs previous`
+  }
+  function stack(cats, h) {
+    const tot = Object.values(cats || {}).reduce((a, b) => a + b, 0)
+    if (!tot) return `<div class="stack"${h ? ` style="height:${h}px"` : ''}></div>`
+    return `<div class="stack"${h ? ` style="height:${h}px"` : ''}>` + order().filter((c) => cats[c] > 0 && pct(cats[c], tot) > 0.3).map((c) =>
+      `<i style="width:${pct(cats[c], tot)}%;background:${cc(c)}" data-tip="${esc(c)}\n${fmt(cats[c])} · ${p1(pct(cats[c], tot))}"></i>`).join('') + '</div>'
+  }
+  const panel = (title, color, body, right = '', pad = false) =>
+    `<section class="pn" style="--c:${color}"><header><i></i><span class="t">${title}</span>${right ? `<span class="r">${right}</span>` : ''}</header>${pad ? `<div class="bd">${body}</div>` : body}</section>`
+  const empty = (t, b) => `<div class="empty"><b>${esc(t)}</b>${b}</div>`
+
+  // ---------- data ----------
+  function call(name, input, timeoutMs) {
+    const o = window.orca
+    if (!o) return Promise.reject(new Error('Not running inside Orca.'))
+    return o.plugin && o.plugin.request ? o.plugin.request(name, input, { timeoutMs }) : o.host.call('plugin.request', { name, input, timeoutMs }).then((r) => r.output)
+  }
+  const errText = (e) => (e && (e.code ? e.code + ': ' : '') + (e.message || e)) || 'Could not read the numbers.'
+  async function load(refresh) {
+    S.loading = true
+    S.err = ''
+    render()
+    try {
+      S.data = await call('metrics.get', { days: S.days, refresh: !!refresh, filter: S.filter }, 180000)
+      S.anim = true
+    } catch (e) {
+      S.err = errText(e)
+    }
+    S.loading = false
+    render()
+  }
+  async function loadCanvas(refresh, quiet) {
+    if (!quiet) { C.loading = true; render() }
+    try {
+      C.data = await call('canvas.get', { hours: C.hours, project: C.project, refresh: !!refresh }, 180000)
+      C.project = C.data.project
+    } catch (e) {
+      S.err = errText(e)
+    }
+    C.loading = false
+    if (S.view !== 'canvas') return
+    if (quiet) { paintCanvas(); const l = document.getElementById('lanes'); if (l) l.innerHTML = lanes(C.data) } else render()
+  }
+  async function openSession(id) {
+    stopReplay()
+    cstop()
+    S.view = 'runs'
+    S.sessLoading = true
+    S.sess = { id }
+    render()
+    try {
+      S.sess = await call('session.get', { id }, 60000)
+      if (!S.sess) S.err = 'That run is no longer in the scanned span.'
+      S.at = S.sess && S.sess.steps.length ? S.sess.steps.length - 1 : -1
+    } catch (e) {
+      S.sess = null
+      S.err = errText(e)
+    }
+    S.sessLoading = false
+    S.anim = true
+    render()
+  }
+
+  // ---------- shell ----------
+  function shell() {
+    const chips = Object.entries(S.filter).filter(([, v]) => v).map(([k, v]) =>
+      `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
+    const busy = S.view === 'canvas' ? C.loading : S.loading
+    const period = S.view === 'canvas'
+      ? `<div class="seg">${[[6, '6H'], [24, '24H'], [72, '3D'], [168, '7D']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
+      : `<div class="seg">${[[1, '24 Hours'], [7, '7 Days'], [14, '14 Days']].map(([d, l]) => `<button data-act="days" data-d="${d}" class="${S.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>`
+    return `<nav class="rail"><div class="logo">${ICON.logo}</div>${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}" data-tip="${l}">${ICON[k]}</button>`).join('')}</nav>
+      <div class="main">
+        <div class="bar"><div class="title">${VIEWS.find((v) => v[0] === S.view)[1]} <small>Bot Metrics</small></div>${S.view === 'canvas' ? '' : chips}<div class="sp"></div>${period}
+          <button class="ib ${busy ? 'spin' : ''}" data-act="refresh" data-tip="Read the transcripts again (⇧R)">${ICON.refresh}</button></div>
+        <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body()}</div>
+        <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
+          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
+      </div>`
+  }
+  function body() {
+    const d = S.data
+    if (S.view === 'canvas') return canvasView()
+    if (!d) {
+      if (S.err) return '<button class="btn" data-act="refresh">Try again</button>'
+      return `<div class="pn"><div class="bd"><div class="mu">Reading the bots' transcripts… the first scan takes a few seconds.</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
+    }
+    if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.</p>`))
+    switch (S.view) {
+      case 'where': return whereView(d)
+      case 'runs': return S.sess ? replay() : runsView(d)
+      case 'prs': return prsView(d)
+      case 'notes': return notesView(d)
+      default: return usageView(d)
+    }
+  }
+
+  // ---------- usage ----------
+  function usageView(d) {
+    const t = d.totals, w = d.where
+    const out = (w.cats.find((c) => c.cat === 'Output') || {}).total || 0
+    let h = `<p class="lede">${S.days === 1 ? 'Today' : 'In ' + S.days + ' days'} the bots used <b>${fmt(t.total)}</b> tokens. <b>${p1(100 * w.rereadShare)}</b> of it was re-reading context they already had; new output was <b>${p1(pct(out, w.total))}</b>.</p>`
+    h += `<div class="kpis">
+      ${kpi('var(--org)', 'Tokens', fmt(t.total), delta(t.total, d.prev.total))}
+      ${kpi('var(--blu)', 'Calls', int(w.calls), `in ${int(t.sessions)} runs · ${w.sessions ? Math.round(w.calls / w.sessions) : 0}/run`)}
+      ${kpi('var(--grn)', 'Re-read', p1(100 * w.rereadShare), `first read ${fmt(w.total * (1 - w.rereadShare))}`)}
+      ${kpi('var(--pnk)', 'Start-up', fmt(w.startupAvg), 'context per run, every call')}
+      ${kpi('var(--red)', 'No work', fmt(t.noreplyTokens), `${int(t.noreplySessions)} runs ended NO_REPLY`)}
+    </div>`
+    h += panel('Usage · timeline', 'var(--grn)', timeline(d), `${S.days === 1 ? 'hourly' : (d.series.step / 3600000) + 'h buckets'}`, true)
+    h += panel('Where tokens go', 'var(--tea)', whereTable(w, 7) + `<div style="padding:8px 14px 12px"><button class="back" style="margin:0" data-act="view" data-v="where">All categories and what to change →</button></div>`)
+    h += `<div class="two">${panel('Top bots', 'var(--grn)', botsTable(d))}${panel('Top models', 'var(--pnk)', modelsTable(d))}</div><div class="gap"></div>`
+    h += panel('Top runs', 'var(--red)', runsTable(d.top.slice(0, 8)), 'click to replay')
+    if (w.insights.length) h += panel('Biggest savings', 'var(--yel)', savingsTable(w.insights.slice(0, 4)))
+    return h
+  }
+  const kpi = (c, l, v, s) => `<div class="kpi" style="--c:${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s || ''}</div></div>`
+
+  function timeline(d) {
+    const s = d.series
+    const n = s.tokens.length
+    const W = 600, H = 150, top = 10, base = 118
+    const max = Math.max(...s.tokens, 1)
+    const cmax = Math.max(...s.calls, 1)
+    const x = (i) => (n <= 1 ? W / 2 : (i * W) / (n - 1))
+    const pts = s.tokens.map((v, i) => [x(i), base - ((base - top) * v) / max])
+    let line = `M${pts[0][0]},${pts[0][1]}`
+    for (let i = 0; i < n - 1; i++) {
+      const p0 = pts[i - 1] || pts[i], q1 = pts[i], q2 = pts[i + 1], p3 = pts[i + 2] || q2
+      const c1y = Math.min(base, Math.max(top, q1[1] + (q2[1] - p0[1]) / 6)), c2y = Math.min(base, Math.max(top, q2[1] - (p3[1] - q1[1]) / 6))
+      line += ` C${q1[0] + (q2[0] - p0[0]) / 6},${c1y} ${q2[0] - (p3[0] - q1[0]) / 6},${c2y} ${q2[0]},${q2[1]}`
+    }
+    const bw = Math.max(2, (W / n) * 0.5)
+    const bars = s.calls.map((v, i) => v ? `<rect x="${x(i) - bw / 2}" y="${H - (26 * v) / cmax}" width="${bw}" height="${(26 * v) / cmax}" rx="1.5" fill="var(--tea)" opacity=".75"/>` : '').join('')
+    const hits = s.tokens.map((v, i) => `<rect x="${x(i) - W / n / 2}" y="0" width="${W / n}" height="${H}" fill="transparent" data-tip="${esc(dt(s.from + i * s.step))}\n${fmt(v)} tokens · ${int(s.calls[i])} calls"/>`).join('')
+    const marks = d.markers.map((m) => {
+      const t = new Date(m.day + 'T12:00:00').getTime()
+      if (t < s.from || t > s.from + n * s.step) return ''
+      const xi = ((t - s.from) / (n * s.step)) * W
+      return `<line x1="${xi}" x2="${xi}" y1="0" y2="${base}" stroke="var(--vio)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/><rect x="${xi - 6}" y="0" width="12" height="${base}" fill="transparent" data-tip="Note ${esc(m.day)}\n${esc(m.label)}"/>`
+    }).join('')
+    const peak = s.tokens.indexOf(max)
+    const totCalls = s.calls.reduce((a, b) => a + b, 0)
+    const lab = (i) => esc(S.days === 1 ? hm(s.from + i * s.step) : dt(s.from + i * s.step).slice(0, 5))
+    return `<div class="tl"><div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+        <defs><linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--grn)" stop-opacity=".35"/><stop offset="1" stop-color="var(--grn)" stop-opacity="0"/></linearGradient></defs>
+        <line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)" vector-effect="non-scaling-stroke"/>
+        <path d="${line} L${W},${base} L0,${base} Z" fill="url(#ga)"/>
+        <path d="${line}" fill="none" stroke="var(--grn)" stroke-width="2" vector-effect="non-scaling-stroke"/>${bars}${marks}${hits}</svg>
+        <div class="axis"><span>${lab(0)}</span><span>${lab(Math.floor(n / 3))}</span><span>${lab(Math.floor((2 * n) / 3))}</span><span>${lab(n - 1)}</span></div></div>
+      <div class="stats">
+        <div><div class="l">Peak</div><div class="v">${fmt(max)}</div><div class="mu mono" style="font-size:10.5px">${esc(dt(s.from + peak * s.step))}</div></div>
+        <div><div class="l">Calls</div><div class="v w">${int(totCalls)}</div></div>
+        <div><div class="l">Last ${S.days === 1 ? 'hour' : 'bucket'}</div><div class="v">${fmt(s.tokens[n - 1])}</div></div>
+        <div><div class="l">Seen</div><div class="v w">${ago(s.lastCall)}</div></div>
+        <div><div class="l">Live now</div><div class="v ${s.live ? '' : 'w'}" style="${s.live ? 'color:var(--grn)' : ''}">${s.live ? s.live + ' running' : 'idle'}</div></div>
+        <div><div class="l">Per call</div><div class="v w">${fmt(d.where.total / Math.max(1, d.where.calls))}</div></div>
+      </div></div>`
+  }
+
+  function whereTable(w, limit) {
+    let cats = w.cats.filter((c) => c.total > 0)
+    const tiny = cats.filter((c) => c.total < w.total * 0.001)
+    if (!limit && !S.small) cats = cats.filter((c) => !tiny.includes(c))
+    if (limit) cats = cats.slice(0, limit)
+    let h = `<div class="tbl" style="--cols:minmax(150px,1.3fr) minmax(110px,1.6fr) minmax(70px,1fr) 76px 58px 54px;--ncols:minmax(120px,1.3fr) minmax(50px,1fr) 60px 48px"><div class="h"><span>Kind</span><span>Top items</span><span class="hide-n">Used</span><span class="num">Tokens</span><span class="num">Share</span><span class="num hide-n">Paid ×</span></div>`
+    for (const c of cats) {
+      const open = !!S.open[c.cat]
+      const times = c.fresh ? c.total / c.fresh : 0
+      const seg = c.keys.slice(0, 8).map((k, i) => `<i style="width:${pct(k.total, c.total)}%;background:${cc(c.cat)};opacity:${1 - i * 0.1}" data-tip="${esc(k.key)}\n${fmt(k.total)}"></i>`).join('')
+      h += `<div class="r click ${open ? 'open' : ''}" data-act="toggle" data-c="${esc(c.cat)}" style="--w:${pct(c.total, w.total)}%">
+        <span class="kind" data-tip="${esc(ABOUT[c.cat] || c.cat)}"><span class="chev">▶</span><i class="sw" style="background:${cc(c.cat)}"></i>${esc(c.cat)}</span>
+        <span class="s">${esc(c.keys.slice(0, 3).map((k) => (k.key === 'context' || k.key === 'summary' ? '—' : k.key)).join(' · '))}</span>
+        <span class="hide-n"><span class="segbar">${seg}</span></span>
+        <span class="num y">${fmt(c.total)}</span><span class="num">${p1(pct(c.total, w.total))}</span><span class="num s hide-n">${c.cat === 'Output' || !times ? '–' : (times >= 10 ? Math.round(times) : times.toFixed(1)) + '×'}</span></div>`
+      if (open) for (const k of c.keys) {
+        const kt = k.fresh ? k.total / k.fresh : 0
+        h += `<div class="r sub-r" style="--w:${pct(k.total, w.total)}%"><span>${esc(k.key)}</span><span class="s">first read ${fmt(k.fresh)}</span><span class="hide-n"></span>
+          <span class="num y">${fmt(k.total)}</span><span class="num">${p1(pct(k.total, w.total))}</span><span class="num s hide-n">${kt ? (kt >= 10 ? Math.round(kt) : kt.toFixed(1)) + '×' : '–'}</span></div>`
+      }
+    }
+    if (!limit && tiny.length) h += `<div class="r click" data-act="small"><span class="mu" style="font-family:var(--sans)">${S.small ? 'Hide' : 'Show'} ${tiny.length} small categories (${fmt(tiny.reduce((a, c) => a + c.total, 0))})</span></div>`
+    return h + '</div>'
+  }
+
+  function botsTable(d) {
+    const m = Math.max(...d.byBot.map((g) => g.total), 1)
+    const su = new Map(d.where.startupByBot.map((b) => [b.key, b.avg]))
+    return `<div class="tbl" style="--cols:minmax(80px,1fr) 70px 64px 44px 64px"><div class="h"><span>Bot</span><span class="num">Tokens</span><span class="num">Avg/run</span><span class="num">Runs</span><span class="num">Start-up</span></div>
+      ${d.byBot.slice(0, 9).map((g) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%" data-tip="${esc(g.key)}: ${g.noreply} of ${g.sessions} runs found no work (${fmt(g.noreplyTokens)})\nclick to see only this bot">
+        <span style="display:flex;align-items:center;font-family:var(--sans);font-weight:600"><i class="sw" style="background:${botColor(g.key)};border-radius:50%"></i>${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num y">${fmt(g.avg)}</span><span class="num">${g.sessions}</span><span class="num s">${su.has(g.key) ? fmt(su.get(g.key)) : '–'}</span></div>`).join('')}</div>`
+  }
+  function modelsTable(d) {
+    const m = Math.max(...d.byModel.map((g) => g.total), 1)
+    return `<div class="tbl" style="--cols:minmax(110px,1fr) 70px 60px 56px"><div class="h"><span>Model</span><span class="num">Tokens</span><span class="num">Output</span><span class="num">Calls</span></div>
+      ${d.byModel.slice(0, 9).map((g) => `<div class="r" style="--w:${pct(g.total, m)}%"><span>${esc(g.key)}</span><span class="num y">${fmt(g.total)}</span><span class="num">${fmt(g.out)}</span><span class="num">${int(g.calls)}</span></div>`).join('')}</div>`
+  }
+  function runsTable(top) {
+    const m = Math.max(...top.map((t) => t.total), 1)
+    return `<div class="tbl" style="--cols:96px minmax(140px,1.4fr) minmax(90px,1fr) 52px 70px;--ncols:84px minmax(90px,1fr) 40px 58px"><div class="h"><span>Started</span><span>Bot · station</span><span class="hide-n">Where it went</span><span class="num">Calls</span><span class="num">Tokens</span></div>
+      ${top.map((t) => `<div class="r click" data-act="session" data-id="${esc(t.id)}" style="--w:${pct(t.total, m)}%">
+        <span class="s">${esc(dt(t.start))}</span><span style="font-family:var(--sans)"><b>${esc(t.bot)}</b> · ${esc(t.kind)}${t.pr ? `<span class="tag">#${t.pr}</span>` : ''}${t.noreply ? '<span class="tag warn">no work</span>' : ''}</span>
+        <span class="hide-n">${stack(t.cats, 10)}</span><span class="num">${int(t.calls)}</span><span class="num y">${fmt(t.total)}</span></div>`).join('')}</div>`
+  }
+  function savingsTable(list) {
+    return `<div class="tbl" style="--cols:minmax(200px,1fr) 66px 76px"><div class="h"><span>Change</span><span class="num">Now</span><span class="num">Save ≈</span></div>
+      ${list.map((i) => `<div class="r wrap click" ${i.id === 'noreply' || i.id === 'long' ? 'data-act="view" data-v="runs"' : `data-act="gocat" data-c="${esc(i.cat)}"`} style="--w:${pct(i.save, list[0].save) * 0.6}%">
+        <span><span class="kind" style="color:var(--tx)"><i class="sw" style="background:${cc(i.cat)}"></i>${esc(i.title)}</span><div class="sub">${esc(i.detail)}</div></span>
+        <span class="num">${fmt(i.now)}</span><span class="num g" style="font-weight:700">${fmt(i.save)}</span></div>`).join('')}</div>`
+  }
+
+  // ---------- where ----------
+  function whereView(d) {
+    const w = d.where
+    let h = panel('Context make-up', 'var(--blu)', `${stack(Object.fromEntries(w.cats.map((c) => [c.cat, c.total])), 20)}
+      <div class="legend">${w.cats.filter((c) => c.total > w.total * 0.002).map((c) => `<span data-act="toggle" data-c="${esc(c.cat)}"><i class="sw" style="background:${cc(c.cat)}"></i>${esc(c.cat)}<b>${p1(pct(c.total, w.total))}</b></span>`).join('')}</div>`, `${fmt(w.total)} tokens · ${int(w.calls)} calls`, true)
+    h += panel('By category', 'var(--tea)', whereTable(w, 0), 'click a row to see what it holds · Paid × = total ÷ first read')
+    if (w.insights.length) h += panel('What to change', 'var(--yel)', savingsTable(w.insights), 'rough estimates, to rank where to look')
+    const two = []
+    if (w.startupByBot.length) {
+      const m = Math.max(...w.startupByBot.map((b) => b.avg), 1)
+      two.push(panel('Start-up context by bot', 'var(--blu)', `<div class="tbl" style="--cols:1fr 54px 70px"><div class="h"><span>Bot</span><span class="num">Runs</span><span class="num">Avg</span></div>
+        ${w.startupByBot.slice(0, 10).map((b) => `<div class="r click" data-act="filter" data-k="bot" data-v="${esc(b.key)}" style="--w:${pct(b.avg, m)}%"><span>${esc(b.key)}</span><span class="num">${b.sessions}</span><span class="num y">${fmt(b.avg)}</span></div>`).join('')}</div>`))
+    }
+    if (w.files.length) {
+      const m = Math.max(...w.files.map((f) => f.total), 1)
+      two.push(panel('Most re-read files', 'var(--grn)', `<div class="tbl" style="--cols:1fr 64px 70px"><div class="h"><span>File</span><span class="num">Read</span><span class="num">Paid</span></div>
+        ${w.files.slice(0, 10).map((f) => `<div class="r" style="--w:${pct(f.total, m)}%"><span>${esc(f.key)}</span><span class="num s">${fmt(f.fresh)}</span><span class="num y">${fmt(f.total)}</span></div>`).join('')}</div>`))
+    }
+    if (two.length) h += `<div class="two">${two.join('')}</div>`
+    return h
+  }
+
+  // ---------- runs + replay ----------
+  function runsView(d) {
+    if (!d.top.length) return panel('Runs', 'var(--red)', empty('No runs in this span', ''))
+    const kinds = d.byKind.filter((g) => g.total > 0)
+    const m = Math.max(...kinds.map((g) => g.total), 1)
+    return panel('Most expensive runs', 'var(--red)', runsTable(d.top), 'click one to replay it call by call') +
+      panel('Cost by station', 'var(--org)', `<div class="tbl" style="--cols:minmax(120px,1fr) minmax(90px,1.4fr) 44px 70px 74px;--ncols:minmax(90px,1fr) 36px 58px 62px"><div class="h"><span>Station</span><span class="hide-n">Where it went</span><span class="num">Runs</span><span class="num">Avg/run</span><span class="num">Tokens</span></div>
+        ${kinds.map((g) => `<div class="r click" data-act="filter" data-k="kind" data-v="${esc(g.key)}" style="--w:${pct(g.total, m)}%"><span style="font-family:var(--sans)">${esc(g.key)}</span><span class="hide-n">${stack(g.cats, 10)}</span><span class="num">${g.sessions}</span><span class="num">${fmt(g.avg)}</span><span class="num y">${fmt(g.total)}</span></div>`).join('')}</div>`)
+  }
+  function composition(steps) {
+    const out = []
+    let comp = {}
+    for (const st of steps) {
+      if (st.seg) comp = {}
+      for (const [ci, , tok] of st.add) { const c = order()[ci] || 'Other tools'; comp[c] = (comp[c] || 0) + tok }
+      const sum = Object.values(comp).reduce((a, b) => a + b, 0)
+      const cur = { ...comp }
+      if (st.ctx > sum) cur['Other tools'] = (cur['Other tools'] || 0) + (st.ctx - sum)
+      out.push(cur)
+    }
+    return out
+  }
+  function replay() {
+    const s = S.sess
+    if (S.sessLoading || !s || !s.steps) return `<button class="back" data-act="unsession">← All runs</button><div class="pn"><div class="bd"><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
+    const steps = s.steps, n = steps.length, comp = composition(steps)
+    const maxCtx = Math.max(...steps.map((x) => x.ctx), 1)
+    const W = Math.max(300, n * 6), H = 200, bw = W / n
+    let bars = ''
+    steps.forEach((st, i) => {
+      let y = H
+      for (const c of order()) {
+        const v = comp[i][c]
+        if (!v) continue
+        const h = (v / maxCtx) * (H - 6)
+        y -= h
+        bars += `<rect x="${(i * bw).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0.6, bw - (bw > 3 ? 1 : 0)).toFixed(2)}" height="${h.toFixed(2)}" fill="${cc(c)}" opacity="${i <= S.at ? 0.95 : 0.16}"/>`
+      }
+      if (st.seg && i > 0) bars += `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H}" stroke="var(--vio)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`
+    })
+    const cur = S.at >= 0 ? `<line x1="${(S.at + 0.5) * bw}" x2="${(S.at + 0.5) * bw}" y1="0" y2="${H}" stroke="var(--org)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ''
+    let paid = 0
+    for (let i = 0; i <= S.at && i < n; i++) paid += steps[i].ctx + steps[i].out
+    const st = steps[S.at] || steps[n - 1]
+    const keys = s.keys.slice(0, 14), km = Math.max(...keys.map((k) => k.total), 1)
+    return `<button class="back" data-act="unsession">← All runs</button>
+      <div class="kpis">${kpi(botColor(s.bot), 'Run', esc(s.bot), `${esc(s.kind)}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', 'Run cost', fmt(s.total), `${int(s.calls)} calls · ${fmt(s.total / Math.max(1, s.calls))}/call`)}${kpi('var(--grn)', 'Paid so far', fmt(paid), `call ${S.at + 1} of ${n}`)}${kpi('var(--blu)', 'Context now', fmt(st.ctx), `start-up ${fmt(s.startup)} · max ${fmt(maxCtx)}`)}</div>
+      ${panel('Replay · context per call', 'var(--org)', `<div class="rp"><svg id="rp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${cur}</svg>
+        <div class="ctl"><button class="play" data-act="play">${S.playing ? '❚❚' : '▶'}</button><span class="mu">Each bar is one model call; its height is the context it re-read${s.compactions ? '; dashed lines are compactions' : ''}. Hover to inspect.</span></div>
+        <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">First ${n} of ${int(s.calls)} calls.</div>` : ''}</div>`, `${dt(s.start)} · ${s.compactions} compactions`, true)}
+      ${panel('What this run paid for', 'var(--tea)', `<div class="tbl" style="--cols:minmax(160px,1.4fr) 70px 70px"><div class="h"><span>Item</span><span class="num">Read</span><span class="num">Paid</span></div>
+        ${keys.map((k) => `<div class="r" style="--w:${pct(k.total, km)}%"><span class="kind" style="font-weight:500"><i class="sw" style="background:${cc(k.cat)}"></i>${esc(k.cat)} ·&nbsp;<b>${esc(k.key)}</b></span><span class="num s">${fmt(k.fresh)}</span><span class="num y">${fmt(k.total)}</span></div>`).join('')}</div>`)}`
+  }
+  function callInfo(st, i) {
+    if (!st) return ''
+    const adds = st.add.map(([ci, key, tok]) => { const c = order()[ci]; return `<span><i class="sw" style="background:${cc(c)}"></i>${esc(key === 'context' || key === 'summary' ? c : key)}&nbsp;<span class="mu">+${fmt(tok)}</span></span>` }).join('')
+    return `<b class="mono" style="color:var(--org)">CALL ${i + 1}</b> <span class="mu mono">· ${hm(st.t)} · context ${fmt(st.ctx)} · wrote ${fmt(st.out)}${st.seg && i > 0 ? ' · after compaction' : ''}</span><div class="adds">${adds || '<span class="mu">nothing new since the last call</span>'}</div>`
+  }
+  function playReplay() {
+    if (S.playing) return stopReplay()
+    const n = S.sess.steps.length
+    if (S.at >= n - 1) S.at = -1
+    S.playing = true
+    S.timer = setInterval(() => { S.at++; if (S.at >= n - 1) { S.at = n - 1; stopReplay() } frame() }, Math.max(16, Math.min(120, 6000 / n)))
+    render()
+  }
+  function stopReplay() {
+    if (S.timer) clearInterval(S.timer)
+    S.timer = 0
+    if (S.playing) { S.playing = false; render() }
+  }
+  let rafQ = false
+  function frame() {
+    if (rafQ) return
+    rafQ = true
+    requestAnimationFrame(() => { rafQ = false; render() })
+  }
+
+  // ---------- PRs ----------
+  function prsView(d) {
+    let h = ''
+    if (d.flows.length) h += `<div class="kpis">${d.flows.map((f) => kpi('var(--tea)', esc(f.project), f.tokensPerMerged ? fmt(f.tokensPerMerged) : '–', `per merged PR · ${f.merged} merged · ${f.leadMedianH == null ? '–' : f.leadMedianH.toFixed(1) + 'h'} median`)).join('')}</div>`
+    if (!d.prs.length) return h + panel('PR cost', 'var(--tea)', empty('No PR costs yet', `<p>A run is tied to a PR through the factory run log (<code>.git/factory/runs.jsonl</code>, with the run's worktree in <code>ws</code>) or through the PR numbers its own commands mention (marked ~).</p>`))
+    const m = Math.max(...d.prs.map((p) => p.total), 1)
+    return h + panel('PR cost', 'var(--tea)', `<div class="tbl" style="--cols:minmax(110px,1fr) minmax(90px,1.4fr) 40px 50px 70px 76px;--ncols:minmax(80px,1fr) 34px 38px 60px 62px"><div class="h"><span>PR</span><span class="hide-n">Where it went</span><span class="num">Runs</span><span class="num">Back</span><span>State</span><span class="num">Tokens</span></div>
+      ${d.prs.map((p) => `<div class="r" style="--w:${pct(p.total, m)}%"><span>${esc(p.project)}#${p.pr}${p.exact ? '' : ' <span class="s" data-tip="Estimated from the runs\' own commands">~</span>'}</span><span class="hide-n">${stack(p.cats, 10)}</span>
+        <span class="num">${p.sessions}</span><span class="num ${p.sentBack ? 'y' : 's'}">${p.sentBack || '–'}</span><span>${p.state ? `<span class="tag ok" style="margin:0">${esc(p.state)}</span>` : '<span class="tag" style="margin:0">open</span>'}</span><span class="num y">${fmt(p.total)}</span></div>`).join('')}</div>`, 'each run counted in full')
+  }
+
+  // ---------- notes ----------
+  function notesView(d) {
+    return panel('Change log', 'var(--vio)', `<p class="mu" style="margin-top:0">Write down what you changed (a model, a prompt, a schedule). It shows on that day in the timeline so you can see whether the change paid off.</p>
+      <form class="note-form" data-form="note"><input type="text" id="note" maxlength="120" placeholder="e.g. QA moved to a smaller model" value="${esc(S.note)}"/><button class="btn pri" type="submit">Add for today</button></form>`, '', true) +
+      panel('Notes', 'var(--vio)', d.markers.length ? `<div class="tbl" style="--cols:96px 1fr 34px">${d.markers.slice().reverse().map((m) => `<div class="r"><span class="s">${esc(m.day)}</span><span style="font-family:var(--sans)">${esc(m.label)}</span><button class="ib" style="width:26px;height:24px" data-act="unmark" data-day="${esc(m.day)}" data-label="${esc(m.label)}">✕</button></div>`).join('')}</div>` : empty('No notes yet', ''))
+  }
+
+  // ---------- canvas ----------
+  const COLW = 196, CARDW = 172, X0 = 36, HY = 64, HH = 62, CHIP0 = 142, CHIPH = 27, MAXCHIP = 11
+  const PIPE = ['Plan', 'Ready', 'Build', 'Review', 'QA', 'Ship', 'Done']
+  const colX = (p) => X0 + PIPE.indexOf(p) * COLW
+  const LOW = CHIP0 + MAXCHIP * CHIPH + 22
+  const HUMAN = { x: X0 + 3.5 * COLW - CARDW / 2 + 6, y: LOW + 90 }
+  const SIDEX = X0 + 7 * COLW + 10
+  const BENCHY = LOW + 200
+  const WORLD = { w: SIDEX + 200, h: BENCHY + 50 }
+
+  function canvasView() {
+    const c = C.data
+    if (!c) {
+      if (!C.loading) setTimeout(() => loadCanvas(false), 0)
+      return `<div class="pn"><div class="bd"><div class="mu">Building the canvas…</div><div class="skel"></div><div class="skel" style="width:70%"></div></div></div>`
+    }
+    if (!c.projects.length) return panel('Canvas', 'var(--tea)', empty('No factory run log found', `<p>The canvas follows tasks through <code>.git/factory/runs.jsonl</code> (one line per pipeline step) in the projects your bots work on. Bots without a run log still show in Usage and Runs.</p>`))
+    return `<section class="pn" style="--c:var(--tea)"><header><i></i><span class="t">Bot canvas · ${esc(c.project)}</span><span class="r">${c.tasks.length} tasks · ${c.bots.length} bots</span></header>
+      <div class="cvbar">${c.projects.length > 1 ? `<select data-act="project">${c.projects.map((p) => `<option ${p === c.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+        <button class="live ${C.live ? 'on' : ''}" data-act="live" data-tip="Live follows now and refreshes every 20 s"><i></i>${C.live ? 'Live' : 'Replay'}</button>
+        <button class="play" data-act="cplay" data-tip="Replay the span (space)">${C.playing ? '❚❚' : '▶'}</button>
+        <span class="mono mu" id="cvtime"></span><span class="sp"></span>
+        <span class="mu hide-n" style="font-size:11.5px">drag to pan · scroll to zoom · hover a card or a bot · click a bot to replay its run</span></div>
+      <div class="cvwrap"><svg id="cv"><g id="world"></g></svg>
+        <div class="cvtools"><button class="ib" data-act="zin">${ICON.plus}</button><button class="ib" data-act="zout">${ICON.minus}</button><button class="ib" data-act="fit" data-tip="Fit">${ICON.fit}</button></div>
+        <div class="cvlegend hide-n"><span><i class="sw" style="background:var(--org);border-radius:50%;margin:0"></i>bot running</span><span>→ moves (thickness = how often)</span><span style="color:var(--org)">⤺ sent back</span><span style="color:var(--red)">↓ needs a person</span></div></div>
+      <div class="lanes" id="lanes">${lanes(c)}</div></section>
+      ${workflowTable(c)}`
+  }
+  function lanes(c) {
+    const span = c.now - c.from
+    const x = (t) => Math.max(0, Math.min(100, pct(t - c.from, span)))
+    const ticks = []
+    for (const t of c.tasks) for (const e of t.events) if (e[0] >= c.from) ticks.push(`<i style="left:${x(e[0])}%;background:${STAGE[e[1]]}" data-tip="${esc(t.ref)} → ${e[1]}\n${esc(e[3])} ${esc(e[2])} · ${esc(dt(e[0]))}"></i>`)
+    const rows = c.bots.map((b) => `<div class="lane"><span class="nm"><i style="background:${botColor(b.bot)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
+      `<b class="${r.noreply ? 'nr' : ''}" style="left:${x(r.t0)}%;width:${Math.max(0.25, x(r.t1) - x(r.t0))}%;background:${STAGE[r.place] || '#8b93a7'}" data-act="session" data-id="${esc(r.id)}"
+        data-tip="${esc(b.bot)} · ${esc(r.kind.replace('station:', ''))}${r.pr ? ' · #' + r.pr : ''}\n${esc(hm(r.t0))}–${esc(hm(r.t1))} · ${fmt(r.tokens)} tokens${r.noreply ? '\nfound no work' : ''}\nclick to replay"></b>`).join('')}</div></div>`).join('')
+    const parts = 4
+    const scale = Array.from({ length: parts + 1 }, (_, i) => `<span>${esc(C.hours > 24 ? dt(c.from + (span * i) / parts) : hm(c.from + (span * i) / parts))}</span>`).join('')
+    return `<div class="ticks">${ticks.join('')}</div>${rows}<div class="tscale"><span></span><div>${scale}</div></div><div class="scrub" id="scrub" data-tip="drag to travel in time"><div class="cursor" id="cur"></div></div>`
+  }
+  function workflowTable(c) {
+    const e = c.edges.slice().sort((a, b) => b.n - a.n)
+    if (!e.length) return ''
+    const m = e[0].n
+    const back = (a) => PIPE.indexOf(a.to) >= 0 && PIPE.indexOf(a.from) >= 0 && PIPE.indexOf(a.to) < PIPE.indexOf(a.from)
+    return panel('Observed workflow', 'var(--vio)', `<div class="tbl" style="--cols:minmax(70px,1fr) 24px minmax(70px,1fr) 64px 110px"><div class="h"><span>From</span><span></span><span>To</span><span class="num">Moves</span><span>Kind</span></div>
+      ${e.map((a) => `<div class="r" style="--w:${pct(a.n, m)}%"><span style="color:${STAGE[a.from]};font-family:var(--sans);font-weight:600">${a.from}</span><span class="s">→</span><span style="color:${STAGE[a.to]};font-family:var(--sans);font-weight:600">${a.to}</span><span class="num y">${a.n}</span><span>${a.to === 'Human' ? '<span class="tag warn" style="margin:0">needs a person</span>' : back(a) ? '<span class="tag warn" style="margin:0">sent back</span>' : '<span class="tag ok" style="margin:0">forward</span>'}</span></div>`).join('')}</div>`, 'stages and moves seen in the run log · the base for designing workflows')
+  }
+
+  // Positions at time T: each task's last place, and each bot's run at T (or its latest one before T).
+  function stateAt(c, T) {
+    const tasks = []
+    for (const t of c.tasks) {
+      let last = null
+      for (const e of t.events) { if (e[0] <= T) last = e; else break }
+      if (!last) continue
+      if (last[1] === 'Done' && last[0] < c.from) continue
+      tasks.push({ ref: t.ref, place: last[1], since: last[0], t })
+    }
+    const bots = c.bots.map((b) => {
+      let run = null, prev = null
+      for (const r of b.runs) { if (r.t0 <= T && r.t1 + 60000 >= T) run = r; if (r.t1 < T) prev = r }
+      return { bot: b.bot, run, prev }
+    })
+    return { tasks, bots }
+  }
+  function paintCanvas() {
+    const c = C.data
+    const world = document.getElementById('world')
+    if (!c || !world) return
+    const T = C.T == null ? c.now : C.T
+    const st = stateAt(c, T)
+    let g = ''
+    const byPlace = {}
+    for (const t of st.tasks) (byPlace[t.place] ||= []).push(t)
+    for (const p in byPlace) byPlace[p].sort((a, b) => b.since - a.since)
+    // workflow edges, behind everything
+    const maxN = Math.max(1, ...c.edges.map((e) => e.n))
+    for (const e of c.edges) {
+      const w = 1.2 + (6 * e.n) / maxN
+      const fi = PIPE.indexOf(e.from), ti = PIPE.indexOf(e.to)
+      let d, lx, ly, col
+      if (fi >= 0 && ti > fi) {
+        const x1 = colX(e.from) + CARDW, x2 = colX(e.to), y = HY + HH / 2
+        if (ti === fi + 1) { d = `M${x1 + 2},${y} L${x2 - 4},${y}`; lx = (x1 + x2) / 2; ly = y - 8 }
+        else { const yy = HY - 30 - (ti - fi) * 6; d = `M${x1 - 30},${HY} C${x1 - 30},${yy} ${x2 + 30},${yy} ${x2 + 30},${HY - 3}`; lx = (x1 + x2) / 2; ly = yy + 6 }
+        col = 'var(--tx2)'
+      } else if (fi >= 0 && ti >= 0) {
+        const x1 = colX(e.from) + CARDW / 2 - 18, x2 = colX(e.to) + CARDW / 2 + 18, yy = HY - 34 - (fi - ti) * 9
+        d = `M${x1},${HY} C${x1},${yy} ${x2},${yy} ${x2},${HY - 3}`
+        lx = (x1 + x2) / 2; ly = yy + 5; col = 'var(--org)'
+      } else {
+        const hx = HUMAN.x + CARDW / 2, hy = HUMAN.y
+        const other = e.from === 'Human' ? e.to : e.from
+        const ox = PIPE.includes(other) ? colX(other) + CARDW / 2 : hx
+        const toHuman = e.to === 'Human'
+        const off = toHuman ? -12 : 12
+        d = toHuman ? `M${ox + off},${LOW - 8} C${ox + off},${hy - 30} ${hx + off},${LOW + 10} ${hx + off},${hy - 3}` : `M${hx + off},${hy} C${hx + off},${LOW + 10} ${ox + off},${hy - 30} ${ox + off},${LOW - 5}`
+        lx = ox + off * 1.6; ly = LOW + 8; col = toHuman ? 'var(--red)' : 'var(--mu)'
+      }
+      const hot = col === 'var(--org)' || col === 'var(--red)'
+      g += `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w.toFixed(1)}" stroke-linecap="round" opacity="${hot ? 0.6 : 0.42}" marker-end="url(#arr)"/>
+        <text x="${lx}" y="${ly}" text-anchor="middle" class="mono" font-size="10.5" style="fill:${col}">${e.n}</text>`
+    }
+    // stage headers and task cards
+    for (const p of PIPE) {
+      const x = colX(p), list = byPlace[p] || []
+      const working = st.bots.filter((b) => b.run && b.run.place === p).length
+      g += `<g data-tip="${p}: ${list.length} task${list.length === 1 ? '' : 's'} here${working ? '\n' + working + ' bot run' + (working > 1 ? 's' : '') + ' working' : ''}"><rect x="${x}" y="${HY}" width="${CARDW}" height="${HH}" rx="10" fill="var(--pn)" stroke="${STAGE[p]}" stroke-opacity=".75"/>
+        <rect x="${x}" y="${HY + 12}" width="3" height="${HH - 24}" rx="1.5" fill="${STAGE[p]}"/>
+        <text x="${x + 14}" y="${HY + 21}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:${STAGE[p]}">${p.toUpperCase()}</text>
+        <text x="${x + 14}" y="${HY + 49}" font-size="22" font-weight="700" class="mono" style="fill:var(--yel)">${list.length}</text>
+        <text x="${x + CARDW - 12}" y="${HY + 49}" font-size="11" text-anchor="end" style="fill:${working ? 'var(--grn)' : 'var(--mu)'}">${working ? '● ' + working + ' working' : list.length ? 'waiting' : ''}</text></g>`
+      list.slice(0, MAXCHIP).forEach((t, i) => { g += chip(t, x, CHIP0 + i * CHIPH, T) })
+      if (list.length > MAXCHIP) g += `<text x="${x + 6}" y="${CHIP0 + MAXCHIP * CHIPH + 12}" font-size="11" style="fill:var(--mu)">+${list.length - MAXCHIP} more</text>`
+    }
+    // a person's gate
+    const hl = byPlace.Human || []
+    g += `<g><rect x="${HUMAN.x}" y="${HUMAN.y}" width="${CARDW}" height="44" rx="10" fill="var(--pn)" stroke="var(--red)" stroke-dasharray="4 3"/>
+      <text x="${HUMAN.x + 14}" y="${HUMAN.y + 27}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--red)">NEEDS A PERSON</text>
+      <text x="${HUMAN.x + CARDW - 12}" y="${HUMAN.y + 29}" font-size="18" font-weight="700" text-anchor="end" class="mono" style="fill:var(--yel)">${hl.length}</text></g>`
+    hl.slice(0, 6).forEach((t, i) => { g += chip(t, HUMAN.x + (i % 2 ? CARDW + 12 : -CARDW - 12), HUMAN.y + Math.floor(i / 2) * CHIPH, T) })
+    // side zone and bench
+    g += `<text x="${SIDEX}" y="${HY + 14}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">CHAT · OPS</text>
+      <rect x="${SIDEX}" y="${HY + 22}" width="180" height="230" rx="10" fill="none" stroke="var(--line2)" stroke-dasharray="3 4"/>
+      <text x="${SIDEX + 12}" y="${HY + 44}" font-size="10.5" style="fill:var(--mu)">talking with you</text><text x="${SIDEX + 12}" y="${HY + 154}" font-size="10.5" style="fill:var(--mu)">scheduler, medic, others</text>`
+    g += `<line x1="${X0}" x2="${SIDEX + 180}" y1="${BENCHY - 30}" y2="${BENCHY - 30}" stroke="var(--line)"/><text x="${X0}" y="${BENCHY - 12}" font-size="10.5" font-weight="700" letter-spacing="1.2" style="fill:var(--mu)">BENCH · NOT RUNNING</text>`
+    // bots
+    const docks = {}
+    const chipPos = {}
+    for (const p of PIPE) (byPlace[p] || []).slice(0, MAXCHIP).forEach((t, i) => { chipPos[t.ref] = [colX(p), CHIP0 + i * CHIPH] })
+    let bench = 0
+    for (const b of st.bots) {
+      const col = botColor(b.bot)
+      if (b.run) {
+        const p = b.run.place
+        const k = (docks[p] = (docks[p] || 0) + 1) - 1
+        let bx, by
+        if (PIPE.includes(p)) { bx = colX(p) + 18 + k * 30; by = HY - 22 }
+        else { bx = SIDEX + 28 + (k % 4) * 40; by = (p === 'Ops' ? HY + 186 : HY + 76) + Math.floor(k / 4) * 40 }
+        const live = c.live.includes(b.run.id) && C.T == null
+        const target = b.run.pr && chipPos['pr#' + b.run.pr]
+        if (target) g += `<path d="M${bx},${by + 13} C${bx - 50},${by + 70} ${target[0] - 50},${target[1] + 11} ${target[0]},${target[1] + 11}" fill="none" stroke="${col}" stroke-width="1.6" stroke-dasharray="4 3" opacity=".9"><animate attributeName="stroke-dashoffset" from="14" to="0" dur="0.8s" repeatCount="indefinite"/></path>`
+        g += botDot(b.bot, bx, by, col, true, live, `${b.bot} · ${b.run.kind.replace('station:', '')}${b.run.pr ? ' · #' + b.run.pr : ''}\n${hm(b.run.t0)}–${hm(b.run.t1)} · ${fmt(b.run.tokens)} tokens\n${b.run.model}${b.run.noreply ? '\nfound no work' : ''}\nclick to replay`, b.run.id)
+      } else {
+        const bx = X0 + 16 + bench * 150, by = BENCHY + 22
+        bench++
+        g += botDot(b.bot, bx, by, col, false, false, `${b.bot}\n${b.prev ? 'last run ' + hm(b.prev.t0) + '–' + hm(b.prev.t1) + ' · ' + b.prev.kind.replace('station:', '') + '\nclick to replay' : 'no run before this time'}`, b.prev && b.prev.id)
+        g += `<text x="${bx + 22}" y="${by - 1}" font-size="11.5" font-weight="600">${esc(b.bot)}</text><text x="${bx + 22}" y="${by + 13}" font-size="10.5" class="mono" style="fill:var(--mu)">${b.prev ? esc(agoAt(b.prev.t1, T) + ' · ' + b.prev.kind.replace('station:', '')) : '–'}</text>`
+      }
+    }
+    world.innerHTML = `<defs><marker id="arr" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="var(--mu)"/></marker></defs>` + g
+    applyView()
+    const cur = document.getElementById('cur')
+    if (cur) { cur.style.left = pct(T - c.from, c.now - c.from) + '%'; cur.dataset.t = C.T == null ? 'now' : dt(T) }
+    const tt = document.getElementById('cvtime')
+    if (tt) tt.textContent = C.T == null ? `live · updated ${hm(c.now)}` : dt(T)
+  }
+  const agoAt = (t, T) => { const m = Math.max(0, Math.round((T - t) / 60000)); return m < 60 ? m + 'm ago' : m < 2880 ? Math.round(m / 60) + 'h ago' : Math.round(m / 1440) + 'd ago' }
+  function chip(t, x, y, T) {
+    const col = STAGE[t.place]
+    const isPr = t.ref.startsWith('pr#')
+    const hist = t.t.events.slice(-6).map((e) => `${dt(e[0])}  ${e[3]} ${e[2]} → ${e[1]}`).join('\n')
+    const fresh = T - t.since < 20 * 60000
+    return `<g data-tip="${esc(t.ref)}${t.t.tokens ? ' · ' + fmt(t.t.tokens) + ' tokens in ' + t.t.runs + ' runs' : ''}\n${esc(hist)}">
+      <rect x="${x}" y="${y}" width="${CARDW}" height="${CHIPH - 5}" rx="6" fill="var(--pn2)" stroke="${fresh ? col : 'var(--line)'}" stroke-width="${fresh ? 1.4 : 1}"/>
+      <rect x="${x}" y="${y}" width="3" height="${CHIPH - 5}" rx="1.5" fill="${col}"/>
+      <text x="${x + 10}" y="${y + 15}" font-size="11.5" class="mono" font-weight="600" style="fill:${isPr ? 'var(--tx)' : 'var(--tx2)'}">${esc(isPr ? 'PR ' + t.ref.slice(2) : 'issue ' + t.ref.slice(5))}</text>
+      ${t.t.tokens ? `<text x="${x + 96}" y="${y + 15}" font-size="10.5" class="mono" style="fill:var(--yel)">${fmt(t.t.tokens)}</text>` : ''}
+      <text x="${x + CARDW - 8}" y="${y + 15}" font-size="10.5" text-anchor="end" class="mono" style="fill:var(--mu)">${esc(agoAt(t.since, T).replace(' ago', ''))}</text></g>`
+  }
+  function botDot(name, x, y, col, active, live, tip, id) {
+    return `<g data-tip="${esc(tip)}" ${id ? `data-act="session" data-id="${esc(id)}" style="cursor:pointer"` : ''} opacity="${active ? 1 : 0.6}">
+      ${live ? `<circle cx="${x}" cy="${y}" r="14" fill="none" stroke="${col}" stroke-width="2"><animate attributeName="r" values="14;23" dur="1.6s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="1.6s" repeatCount="indefinite"/></circle>` : ''}
+      <circle cx="${x}" cy="${y}" r="13" fill="${active ? col : 'var(--pn2)'}" stroke="${col}" stroke-width="2"/>
+      <text x="${x}" y="${y + 4}" text-anchor="middle" font-size="10.5" font-weight="800" style="fill:${active ? '#111' : col}">${esc(initials(name))}</text></g>`
+  }
+  function applyView() {
+    const world = document.getElementById('world')
+    if (!world) return
+    if (!C.fitted) fit()
+    world.setAttribute('transform', `translate(${C.tx},${C.ty}) scale(${C.k})`)
+  }
+  function fit() {
+    const svg = document.getElementById('cv')
+    if (!svg) return
+    const r = svg.getBoundingClientRect()
+    if (!r.width) return
+    C.k = Math.min(r.width / WORLD.w, r.height / WORLD.h)
+    C.tx = (r.width - WORLD.w * C.k) / 2
+    C.ty = Math.max(4, (r.height - WORLD.h * C.k) / 2)
+    C.fitted = true
+  }
+  function zoomAt(f, px, py) {
+    const nk = Math.max(0.2, Math.min(3, C.k * f))
+    C.tx = px - ((px - C.tx) * nk) / C.k
+    C.ty = py - ((py - C.ty) * nk) / C.k
+    C.k = nk
+    applyView()
+  }
+  function cplay() {
+    const c = C.data
+    if (!c) return
+    if (C.playing) return cstop()
+    setLive(false)
+    if (C.T == null || C.T >= c.now) C.T = c.from
+    C.playing = true
+    const stepMs = (c.now - c.from) / 400
+    C.timer = setInterval(() => {
+      C.T += stepMs
+      if (C.T >= c.now) { C.T = c.now; cstop() }
+      paintCanvas()
+    }, 50)
+    render()
+  }
+  function cstop() {
+    if (C.timer) clearInterval(C.timer)
+    C.timer = 0
+    if (C.playing) { C.playing = false; render() }
+  }
+  function setLive(on) {
+    C.live = on
+    if (on) { cstop(); C.T = null }
+    clearInterval(C.poll)
+    if (on) C.poll = setInterval(() => { if (S.view === 'canvas' && C.live && !document.hidden) loadCanvas(true, true) }, 20000)
+  }
+
+  // ---------- render ----------
+  const app = document.getElementById('app')
+  function render() {
+    const sc = document.getElementById('scroll')
+    const y = sc ? sc.scrollTop : 0
+    const focus = document.activeElement && document.activeElement.id
+    app.innerHTML = shell()
+    S.anim = false
+    const nsc = document.getElementById('scroll')
+    if (nsc) nsc.scrollTop = y
+    if (focus === 'note') { const el = document.getElementById('note'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) } }
+    if (S.view === 'canvas') paintCanvas()
+  }
+  function go(view) {
+    if (view === S.view && !(view === 'runs' && S.sess)) return
+    stopReplay()
+    if (view !== 'canvas') cstop()
+    if (view === 'runs') S.sess = null
+    S.view = view
+    S.anim = true
+    if (view === 'canvas') { C.fitted = false; if (C.live) setLive(true) }
+    render()
+  }
+
+  // ---------- events ----------
+  app.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act]')
+    if (!el) return
+    const a = el.dataset.act
+    if (a === 'view') { go(el.dataset.v); return }
+    if (a === 'days') { S.days = Number(el.dataset.d); load(false); return }
+    if (a === 'hours') { C.hours = Number(el.dataset.h); C.T = null; cstop(); loadCanvas(false); return }
+    if (a === 'refresh') { S.view === 'canvas' ? loadCanvas(true) : load(true); return }
+    if (a === 'toggle') { S.open[el.dataset.c] = !S.open[el.dataset.c]; S.view === 'where' || S.view === 'usage' ? render() : go('where'); return }
+    if (a === 'gocat') { S.open[el.dataset.c] = true; S.view === 'where' ? render() : go('where'); return }
+    if (a === 'small') { S.small = !S.small; render(); return }
+    if (a === 'filter') { S.filter = { ...S.filter, [el.dataset.k]: el.dataset.v }; S.view = 'where'; S.anim = true; load(false); return }
+    if (a === 'unfilter') { const f = { ...S.filter }; delete f[el.dataset.k]; S.filter = f; load(false); return }
+    if (a === 'session') { if (!drag.moved) openSession(el.dataset.id); return }
+    if (a === 'unsession') { stopReplay(); S.sess = null; S.anim = true; render(); return }
+    if (a === 'play') { playReplay(); return }
+    if (a === 'cplay') { cplay(); return }
+    if (a === 'live') { const on = !C.live; setLive(on); if (on) loadCanvas(true, true); render(); return }
+    if (a === 'fit') { C.fitted = false; applyView(); return }
+    if (a === 'zin' || a === 'zout') { const r = document.getElementById('cv').getBoundingClientRect(); zoomAt(a === 'zin' ? 1.25 : 0.8, r.width / 2, r.height / 2); return }
+    if (a === 'unmark') call('markers.remove', { day: el.dataset.day, label: el.dataset.label }, 10000).then(() => load(false))
+  })
+  app.addEventListener('change', (e) => {
+    if (e.target.dataset.act === 'project') { C.project = e.target.value; C.T = null; C.fitted = false; loadCanvas(false) }
+  })
+  app.addEventListener('submit', (e) => {
+    e.preventDefault()
+    const label = (S.note || '').trim()
+    if (!label) return
+    S.note = ''
+    call('markers.add', { label }, 10000).then(() => load(false))
+  })
+  app.addEventListener('input', (e) => { if (e.target.id === 'note') S.note = e.target.value })
+
+  // Canvas pan, zoom and the time scrubber.
+  const drag = { on: false, moved: false, x: 0, y: 0, scrub: false }
+  app.addEventListener('mousedown', (e) => {
+    if (e.target.closest('#scrub')) { drag.scrub = true; scrubTo(e); return }
+    if (!e.target.closest('#cv')) return
+    drag.on = true; drag.moved = false; drag.x = e.clientX; drag.y = e.clientY
+    document.getElementById('cv').classList.add('drag')
+  })
+  window.addEventListener('mousemove', (e) => {
+    if (drag.scrub) { scrubTo(e); return }
+    if (drag.on) {
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true
+      C.tx += dx; C.ty += dy; drag.x = e.clientX; drag.y = e.clientY
+      applyView()
+      return
+    }
+    const svg = e.target.closest && e.target.closest('#rp')
+    if (svg && S.sess && S.sess.steps && !S.playing) {
+      const r = svg.getBoundingClientRect()
+      const i = Math.max(0, Math.min(S.sess.steps.length - 1, Math.floor(((e.clientX - r.left) / r.width) * S.sess.steps.length)))
+      if (i !== S.at) { S.at = i; frame() }
+    }
+  })
+  window.addEventListener('mouseup', () => {
+    drag.scrub = false
+    if (drag.on) { drag.on = false; const cv = document.getElementById('cv'); if (cv) cv.classList.remove('drag'); setTimeout(() => (drag.moved = false), 0) }
+  })
+  function scrubTo(e) {
+    const c = C.data, el = document.getElementById('scrub')
+    if (!c || !el) return
+    const r = el.getBoundingClientRect()
+    const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
+    cstop()
+    if (f > 0.995) { setLive(true) } else { if (C.live) setLive(false); C.T = c.from + f * (c.now - c.from) }
+    const lv = app.querySelector('.live')
+    if (lv) { lv.classList.toggle('on', C.live); lv.lastChild.textContent = C.live ? 'Live' : 'Replay' }
+    paintCanvas()
+  }
+  app.addEventListener('wheel', (e) => {
+    const svg = e.target.closest && e.target.closest('#cv')
+    if (!svg) return
+    e.preventDefault()
+    const r = svg.getBoundingClientRect()
+    zoomAt(Math.exp(-e.deltaY * 0.0015), e.clientX - r.left, e.clientY - r.top)
+  }, { passive: false })
+
+  // Keyboard shortcuts.
+  window.addEventListener('keydown', (e) => {
+    if ((e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) || e.metaKey || e.ctrlKey || e.altKey) return
+    const k = e.key
+    if (k >= '1' && k <= '3') { if (S.view === 'canvas') { C.hours = [6, 24, 72][k - 1]; C.T = null; loadCanvas(false) } else { S.days = [1, 7, 14][k - 1]; load(false) } }
+    else if (k === 'u') go('usage')
+    else if (k === 'w') go('where')
+    else if (k === 'c') go('canvas')
+    else if (k === 'r') go('runs')
+    else if (k === 'p') go('prs')
+    else if (k === 'n') go('notes')
+    else if (k === 'R') S.view === 'canvas' ? loadCanvas(true) : load(true)
+    else if (k === ' ' && S.view === 'canvas') { e.preventDefault(); cplay() }
+    else if (k === 'Escape' && S.sess) { stopReplay(); S.sess = null; render() }
+  })
+
+  // Tooltips for anything with data-tip.
+  const tip = document.getElementById('tip')
+  document.addEventListener('mousemove', (e) => {
+    const el = !drag.on && e.target.closest && e.target.closest('[data-tip]')
+    if (!el) { tip.classList.remove('on'); return }
+    tip.textContent = el.getAttribute('data-tip')
+    tip.classList.add('on')
+    const w = tip.offsetWidth, h = tip.offsetHeight
+    let x = e.clientX + 14, y = e.clientY + 16
+    if (x + w > window.innerWidth - 6) x = e.clientX - w - 12
+    if (y + h > window.innerHeight - 6) y = e.clientY - h - 12
+    tip.style.left = x + 'px'
+    tip.style.top = y + 'px'
+  })
+  document.addEventListener('mouseleave', () => tip.classList.remove('on'))
+  let lastW = window.innerWidth
+  window.addEventListener('resize', () => { if (Math.abs(window.innerWidth - lastW) > 30) { lastW = window.innerWidth; C.fitted = false; frame() } })
+
+  if (window.orca && window.orca.on) window.orca.on('theme', () => render())
+  render()
+  load(false)
+})()
+</script>
+</body>
+</html>

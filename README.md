@@ -1,0 +1,93 @@
+<p align="center"><img src="docs/images/hero.jpg" alt="Bot Metrics" width="100%"></p>
+
+# Bot Metrics
+
+An [Orca](https://orca.dev) plugin that shows where your bots' tokens go, call by call, and what to
+change to spend less. It reads local transcripts only and sends nothing anywhere.
+
+Every model call re-reads its whole context. Most of what an agent "spends" is reading the same
+things again: the start-up context, the output of every command it ran, its own earlier tool calls.
+Bot Metrics splits each call's tokens over what that context held, then adds it up per bot,
+station, PR and run. The pictures show a real week of the bot team that builds Puff.
+
+## Usage
+
+Tokens, calls, how much was re-reading, start-up context per run and runs that found no work, a
+timeline of tokens and calls, and the top bots, models and runs.
+
+<img src="docs/images/usage.jpg" alt="Usage view" width="100%">
+
+## Where tokens go
+
+Every category (start-up context, shell output, harness lists, own earlier output, prompts, file
+reads, compacted summaries, output) with what it holds: which commands (`sed`, `gh pr`, `git log`…),
+which files, which lists. **Paid ×** is how many times a block was paid for after its first read.
+Each savings idea shows what that part costs now and a rough saving.
+
+<img src="docs/images/where.jpg" alt="Where tokens go" width="100%">
+
+## Canvas
+
+Watch the bots work. Columns are pipeline stages taken from the project's factory run log, with the
+issues and PRs in each. Arrows are the moves the log actually shows (thicker = more often; orange =
+sent back, red = needs a person). Each bot sits at the stage it is working in and points at its PR.
+Below, every run on a swimlane; drag the cursor or press play to replay the day, or stay on Live.
+The **Observed workflow** table lists every move, a starting point for designing a better pipeline.
+
+<img src="docs/images/canvas.jpg" alt="Bot canvas" width="100%">
+
+## Replay one run
+
+Pick a run and play it call by call: each bar is one model call, its height the context it re-read,
+coloured by what that context held. Hover a call to see what it added; dashed lines are compactions.
+
+<img src="docs/images/replay.jpg" alt="Run replay" width="100%">
+
+Also: **PRs** (cost per PR and per merged PR, how often it was sent back) and **Notes** (a dated line
+for each change you make, shown on the timeline so you can see whether it paid off).
+
+## How the split works
+
+For each run, per model call: context = input + cache writes + cache reads.
+
+- The first call's context is the **start-up context**; every call of the run pays it again.
+- Context growth since the previous call is shared out over what was added in between: first the
+  previous call's own output (tool calls, thinking, replies), then each new block (a tool's output,
+  a prompt, a list the harness announced) by its size.
+- A block stays in the context, so every later call pays for it again, until a compaction (the
+  context shrinks by more than 2,000 tokens) replaces everything with a summary.
+- Each call's cost is spread over the blocks in proportion, so the parts add up exactly to the
+  measured total. Side tasks (subagent lines inside a transcript) and `<synthetic>` replies are skipped.
+
+Savings are rough estimates (for example "half of the sed/cat output"), meant to rank where to look.
+
+## Where the numbers come from
+
+The worker (`src/worker.ts`) only reads files on this machine and sends nothing anywhere:
+
+- Claude Code transcripts in `~/.claude/projects/*--orca-bots-*` (each model reply counted once by message id)
+- Codex sessions in `~/.codex/sessions` whose working folder is `~/.orca/bots/<bot>`
+- `<project>/.git/factory/runs.jsonl` of every project a station run names in its prompt (optional:
+  without it the Canvas and PR views say so and everything else works)
+
+It keeps a cache in `~/.orca/state/bot-metrics/cache.json` so a refresh re-reads only changed files.
+The cache and the panel hold numbers and short keys only (a category, a tool name, a command word,
+a file's base name), never prompt or reply text.
+
+## Files
+
+- `src/attrib.ts` splits each call's context (pure, no I/O)
+- `src/collect.ts` reads Claude Code and Codex transcripts and run logs
+- `src/summary.ts` builds the tables, the timeline, the savings ideas and a run's replay
+- `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
+- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `session.get`, `markers.*`); `src/protocol.ts` types them
+- `panel/index.html` is the panel: one file, no network, dark and light themes following Orca
+
+## Develop
+
+```sh
+orca plugin test .          # attribution, collector and worker tests
+orca plugin validate .
+orca plugin dev load .      # load this folder into Orca (asks for approval the first time)
+orca plugin open local.bot-metrics --panel bot-metrics
+```
