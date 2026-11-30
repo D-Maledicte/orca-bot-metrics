@@ -125,3 +125,7 @@ orca plugin validate .
 orca plugin dev load .      # load this folder into Orca (asks for approval the first time)
 orca plugin open local.bot-metrics --panel bot-metrics
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

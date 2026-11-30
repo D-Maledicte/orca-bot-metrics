@@ -4,6 +4,35 @@
   "name": "Bot Metrics",
   "version": "0.1.0",
   "description": "See where your agents' tokens go: start-up context, tool output, re-reads and runs that found no work, per bot, station, PR and run, with a replay of every model call. Reads Claude Code and Codex transcripts on this machine; sends nothing anywhere.",
+  "publisher": "ngoclinh93qt",
+  "license": "MIT",
+  "repository": "https://github.com/ngoclinh93qt/orca-bot-metrics",
+  "cover": {
+    "path": "docs/images/cover.jpg",
+    "alt": "Bot Metrics: a dark console showing 2.03B bot tokens in 7 days, 96% of them re-reading context, with a token timeline and a table of where the tokens went."
+  },
+  "screenshots": [
+    {
+      "path": "docs/images/usage.jpg",
+      "alt": "Usage view: tokens, calls, re-read share, start-up context and runs that found no work, with a timeline and top bots, models and runs."
+    },
+    {
+      "path": "docs/images/optimize.jpg",
+      "alt": "Optimize view: saving ideas ranked by tokens saved, each with how hard it is, the steps to take and the bots and stations that pay for it."
+    },
+    {
+      "path": "docs/images/canvas.jpg",
+      "alt": "Canvas view: pipeline stages with their issues and PRs, the moves between them, bots at the stage they work in, and a timeline of every run."
+    },
+    {
+      "path": "docs/images/where.jpg",
+      "alt": "Where tokens go: every category of context with the commands, files and lists inside it and how many times each was paid for."
+    },
+    {
+      "path": "docs/images/replay.jpg",
+      "alt": "Run replay: one run shown call by call, each bar the context that call re-read, coloured by what it held."
+    }
+  ],
   "engines": {
     "orca": ">=1.4.246"
   },
