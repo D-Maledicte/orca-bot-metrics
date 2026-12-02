@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "bot-metrics",
   "name": "Bot Metrics",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "See where your agents' tokens go: start-up context, tool output, re-reads and runs that found no work, per bot, station, PR and run, with a replay of every model call. Reads Claude Code and Codex transcripts on this machine; sends nothing anywhere.",
   "publisher": "ngoclinh93qt",
   "license": "MIT",

@@ -211,27 +211,28 @@ function flowOf(project: string, runs: Run[], fromMs: number, toMs: number, toke
     if (r.ref.startsWith('pr#') && !first.has(r.ref)) first.set(r.ref, ms)
     if (ms < fromMs || ms > toMs) continue
     const res = r.result
-    if (res === 'opened') f.opened++
-    else if (r.station === 'shipper' && res === 'merged') {
+    const o = r.outcome
+    if (o === 'opened') f.opened++
+    else if (r.role === 'ship' && o === 'merged') {
       f.merged++
       const start = first.get(r.ref)
       if (start) leads.push((ms - start) / 3_600_000)
       const t = tokensByPr.get(Number(r.ref.slice(3)))
       if (t) ((mergedTokens += t), mergedWithTokens++)
-    } else if (r.station === 'review' && res === 'pass') {
+    } else if (r.role === 'review' && o === 'pass') {
       f.reviewPass++
       reviewed.add(r.ref)
       passes.set(r.ref, (passes.get(r.ref) ?? 0) + 1)
-    } else if (r.station === 'review' && res === 'changes') {
+    } else if (r.role === 'review' && o === 'changes') {
       f.reviewChanges++
       reviewed.add(r.ref)
       sentBack.add(r.ref)
-    } else if (r.station === 'qa' && (res === 'changes' || res === 'noship')) f.qaChanges++
-    else if (res === 'escalated') f.escalated++
-    else if (res === 'carried') f.carried++
-    else if (res === 'stale') f.stale++
-    else if (r.station === 'nhip' && res === 'dispatched') f.dispatched++
-    if (res === 'needs-human' || res === 'needs-mouse' || res === 'stuck') f.needsHuman++
+    } else if (r.role === 'qa' && o === 'changes') f.qaChanges++
+    else if (o === 'handed-off' && r.role === 'build') f.escalated++
+    else if (res === 'carried') f.carried++ // Orca Bot Factory's own word: a clean merge of main kept the verdicts
+    else if (o === 'stale') f.stale++
+    else if (r.role === 'schedule' && o === 'dispatched') f.dispatched++
+    if (o === 'needs-human') f.needsHuman++
   }
   f.prsReviewed = reviewed.size
   f.prsSentBack = sentBack.size

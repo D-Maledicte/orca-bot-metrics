@@ -32,6 +32,15 @@ change. Run the factory, watch it here, apply the ideas from Optimize, and check
 
 <a href="https://github.com/ngoclinh93qt/orca-bot-factory"><img src="docs/images/factory.jpg" alt="Orca Bot Factory" width="100%"></a>
 
+## The run log standard
+
+The Canvas and the PR views read a run log: one JSON line each time a station claims a task, opens
+a PR, passes a review or merges. Its format is an open standard kept in this repo,
+[spec/bot-run-log](spec/bot-run-log/README.md). Each line says what it means in shared words
+(`role`, `outcome`, `place`), so any bot runner can write it and Bot Metrics never has to know your
+station names. Orca Bot Factory writes it; lines written before the standard are still read.
+Check a log with `node spec/bot-run-log/check.mjs <runs.jsonl>`.
+
 ## Usage
 
 Tokens, calls, how much was re-reading, start-up context per run and runs that found no work, a
@@ -111,8 +120,10 @@ a file's base name), never prompt or reply text.
 - `src/attrib.ts` splits each call's context (pure, no I/O)
 - `src/collect.ts` reads Claude Code and Codex transcripts and run logs
 - `src/summary.ts` builds the tables, the timeline, the savings ideas and a run's replay
+- `src/runlog.ts` reads the run log standard (and older factory lines)
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
 - `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `session.get`, `markers.*`); `src/protocol.ts` types them
+- `spec/bot-run-log/` is the run log standard: the spec, the JSON Schema, examples and a checker
 - `panel/index.html` is the panel: one file, no network, dark and light themes following Orca
 
 ## Develop

@@ -1,0 +1,7 @@
+{"time":"2026-11-27T08:33:25Z","station":"stage","ref":"issue#36","result":"ready","rounds":0,"note":""}
+{"time":"2026-11-27T09:05:32Z","station":"builder-sonnet","ref":"issue#36","result":"claimed","rounds":0,"note":""}
+{"time":"2026-11-27T09:08:45Z","station":"gate","ref":"033f58ecb06bfd281dc5142b40729690fa4acb2c","result":"pass","rounds":0,"note":""}
+{"time":"2026-12-02T03:45:30Z","station":"nhip","ref":"build-sonnet","result":"dispatched","rounds":0,"note":"sonnet sonnet 168ba2e0"}
+{"time":"2026-12-02T03:47:01Z","station":"review","ref":"pr#228","result":"changes","rounds":1,"note":"","ws":"bot-reviewer-20261202T104232"}
+{"time":"2026-12-02T03:47:44Z","station":"builder-sonnet","ref":"pr#226","result":"claimed-rework","rounds":0,"note":"","ws":"bot-builder-sonnet-20261202T104732"}
+{"time":"2026-12-02T04:00:00Z","station":"shipper","ref":"pr#226","result":"blocked:merge","rounds":0,"note":""}

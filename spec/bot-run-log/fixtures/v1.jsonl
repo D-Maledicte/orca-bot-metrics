@@ -1,0 +1,11 @@
+{"schema":"bot-run-log/1","time":"2026-12-01T08:00:00Z","station":"stage","ref":"issue#7","result":"ready","role":"board","outcome":"moved","place":"ready","rounds":0,"note":""}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:05:00Z","station":"nhip","ref":"build-opus","result":"dispatched","role":"schedule","outcome":"dispatched","rounds":0,"note":"opus opus 168ba2e0"}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:06:00Z","station":"builder-opus","ref":"issue#7","result":"claimed","role":"build","outcome":"claimed","place":"build","rounds":0,"note":"","ws":"bot-builder-opus-20261201T150600"}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:40:00Z","station":"gate","ref":"0123456789abcdef0123456789abcdef01234567","result":"pass","role":"gate","outcome":"pass","rounds":0,"note":""}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:41:00Z","station":"builder-opus","ref":"pr#12","result":"opened","role":"build","outcome":"opened","place":"review","rounds":0,"note":"","ws":"bot-builder-opus-20261201T150600"}
+{"schema":"bot-run-log/1","time":"2026-12-01T09:10:00Z","station":"review","ref":"pr#12","result":"changes","role":"review","outcome":"changes","place":"build","rounds":1,"note":"","ws":"bot-reviewer-20261201T160500"}
+{"schema":"bot-run-log/1","time":"2026-12-01T10:10:00Z","station":"review","ref":"pr#12","result":"pass","role":"review","outcome":"pass","place":"qa","rounds":2,"note":"","ws":"bot-reviewer-20261201T170500"}
+{"schema":"bot-run-log/1","time":"2026-12-01T10:30:00Z","station":"qa","ref":"pr#12","result":"needs-mouse","role":"qa","outcome":"needs-human","place":"human","rounds":0,"note":""}
+{"schema":"bot-run-log/1","time":"2026-12-01T11:00:00Z","station":"qa","ref":"pr#12","result":"pass","role":"qa","outcome":"pass","place":"ship","rounds":0,"note":""}
+{"schema":"bot-run-log/1","time":"2026-12-01T11:25:00Z","station":"shipper","ref":"pr#12","result":"merged","role":"ship","outcome":"merged","place":"done","rounds":0,"note":""}
+{"schema":"bot-run-log/1","time":"2026-12-01T12:00:00Z","station":"jared","ref":"issue#3","result":"posted","role":"ops","outcome":"info","rounds":0,"note":""}

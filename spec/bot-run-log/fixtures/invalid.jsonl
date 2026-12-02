@@ -1,0 +1,6 @@
+{"schema":"bot-run-log/1","station":"review","ref":"pr#5","result":"pass","role":"review","outcome":"pass"}
+{"schema":"bot-run-log/1","time":"2026-12-01 08:00","station":"review","ref":"pr#5","result":"pass","role":"review","outcome":"pass"}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:00:00Z","station":"review","ref":"pr#5","result":"pass","role":"reviewer","outcome":"pass"}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:00:00Z","station":"review","ref":"pr#5","result":"pass","role":"review","outcome":"ok"}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:00:00Z","station":"gate","ref":"0123456789abcdef0123456789abcdef01234567","result":"pass","role":"gate","outcome":"pass","place":"build"}
+{"schema":"bot-run-log/1","time":"2026-12-01T08:00:00Z","station":"review","ref":"pr#5","result":"pass","role":"review","outcome":"pass","rounds":-1}

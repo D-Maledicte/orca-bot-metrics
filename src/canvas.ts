@@ -7,37 +7,8 @@ import { botName, total, type Run, type Session } from './collect'
 export const PLACES = ['Plan', 'Ready', 'Build', 'Review', 'QA', 'Ship', 'Done'] as const
 export const SIDE = ['Human'] as const
 
-/** Where a task is after a run-log line, or null when the line does not move a task. */
-export function placeOf(station: string, result: string): string | null {
-  const r = result.split(':')[0]
-  if (r === 'needs-human' || r === 'needs-mouse' || r === 'stuck') return 'Human'
-  switch (station) {
-    case 'stage':
-      if (r === 'idea' || r === 'design' || r === 'arch') return 'Plan'
-      if (r === 'ready') return 'Ready'
-      if (r === 'building' || r === 'rework') return 'Build'
-      if (r === 'review') return 'Review'
-      if (r === 'qa') return 'QA'
-      if (r === 'approved') return 'Ship'
-      return null
-    case 'review':
-      if (r === 'pass') return 'QA'
-      if (r === 'changes') return 'Build'
-      return 'Review'
-    case 'qa':
-    case 'qa-mouse':
-      if (r === 'pass') return 'Ship'
-      if (r === 'changes' || r === 'noship') return 'Build'
-      if (r === 'dropped' || r === 'released') return null
-      return 'QA'
-    case 'shipper':
-      return r === 'merged' ? 'Done' : 'Ship'
-    case 'gate':
-      return 'Build'
-  }
-  if (station.startsWith('builder')) return r === 'opened' ? 'Review' : 'Build'
-  return null
-}
+/** The canvas name of a run-log place (`ready` → `Ready`). */
+export const placeName = (p: string) => (p === 'qa' ? 'QA' : p[0].toUpperCase() + p.slice(1))
 
 /** Where a bot's run happens, from its station. */
 export function runPlace(kind: string): string {
@@ -82,8 +53,8 @@ export function buildCanvas(sessions: Session[], runs: Record<string, Run[]>, pr
   const byRef = new Map<string, TaskEvent[]>()
   for (const r of log) {
     if (!/^(pr|issue)#\d+$/.test(r.ref)) continue
-    const place = placeOf(r.station, r.result)
-    if (!place) continue
+    if (!r.place) continue
+    const place = placeName(r.place)
     const t = Date.parse(r.time)
     let ev = byRef.get(r.ref)
     if (!ev) byRef.set(r.ref, (ev = []))

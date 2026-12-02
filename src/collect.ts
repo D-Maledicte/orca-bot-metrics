@@ -34,7 +34,8 @@ export type Session = {
 type FileEntry = { size: number; mtime: number; session: Session | null }
 type Cache = { v: number; files: Record<string, FileEntry> }
 
-export type Run = { time: string; station: string; ref: string; result: string; ws?: string; note?: string }
+import { readLog, type Run } from './runlog'
+export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
@@ -451,23 +452,11 @@ export async function scan(days: number, home: string = HOME, shouldStop?: () =>
   return { sessions, scanned, reused, ms: Date.now() - started }
 }
 
-/** Reads a project's factory run log (`<repo>/.git/factory/runs.jsonl`). */
+/** Reads a project's run log (`<repo>/.git/factory/runs.jsonl`, the bot run log standard; older lines too). */
 export function readRuns(projectPath: string): Run[] {
-  const out: Run[] = []
-  let text = ''
   try {
-    text = fs.readFileSync(path.join(projectPath, '.git', 'factory', 'runs.jsonl'), 'utf8')
+    return readLog(fs.readFileSync(path.join(projectPath, '.git', 'factory', 'runs.jsonl'), 'utf8')).runs
   } catch {
-    return out
+    return []
   }
-  for (const l of text.split('\n')) {
-    if (!l.startsWith('{')) continue
-    try {
-      const d = JSON.parse(l)
-      if (d.time && d.station) out.push({ time: d.time, station: d.station, ref: String(d.ref ?? ''), result: String(d.result ?? ''), ws: d.ws, note: d.note })
-    } catch {
-      /* skip */
-    }
-  }
-  return out
 }

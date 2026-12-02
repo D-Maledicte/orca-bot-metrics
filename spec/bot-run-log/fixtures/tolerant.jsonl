@@ -1,0 +1,4 @@
+{"schema":"bot-run-log/1","time":"2026-12-01T08:00:00Z","station":"review","ref":"pr#5","result":"pass","role":"review","outcome":"pass","place":"qa","x-cost-usd":0.42}
+this line is not JSON
+{"ts":"2026-12-01T07:42:29Z","station":"reviewer","lease":"review:1796110804","pr":206,"event":"claimed","head":"e8d20126"}
+{"schema":"bot-run-log/2","time":"2026-12-01T09:00:00Z","task":"pr#5","what":"merged"}
