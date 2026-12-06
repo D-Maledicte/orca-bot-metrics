@@ -88,6 +88,8 @@ the tokens each has cost. It reads `<project>/.git/factory/board.json`, a small 
 kept in this repo, [spec/bot-board](spec/bot-board/README.md); Orca Bot Factory writes it with its
 daily stuck report. Without the file the view says how to get it.
 
+<img src="docs/images/milestones.jpg" alt="Milestones view" width="100%">
+
 ## Artifacts
 
 Press `a` for everything the bots made, in one place: release builds, designs, images and clips, reviews and
@@ -98,6 +100,10 @@ sandboxed frame) and its details, then Open, Show in Finder, Copy path or Delete
 it always asks first, files go to the macOS Trash (so a mistake can be undone there) and links only leave the list.
 It reads `<project>/.git/factory/artifacts/`, an open format kept in this repo,
 [spec/bot-artifacts](spec/bot-artifacts/README.md); Orca Bot Factory's bots add to it with `artifact.sh add`.
+
+<img src="docs/images/artifacts.jpg" alt="Artifacts view with a preview" width="100%">
+
+<img src="docs/images/artifacts-select.jpg" alt="Selecting artifacts to delete" width="100%">
 
 ## Replay one run
 
