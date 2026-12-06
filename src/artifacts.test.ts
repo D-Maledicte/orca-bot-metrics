@@ -110,7 +110,7 @@ test('delete moves store files to the trash, writes delete lines and refuses pat
   )
   const trashed: string[] = []
   try {
-    const r = deleteArtifacts(repo, ['a', 'l', 'evil', 'gone', 'nope'], (p) => (trashed.push(p), true))
+    const r = deleteArtifacts(repo, ['a', 'l', 'evil', 'gone', 'nope'], (fs_) => (trashed.push(...fs_), fs_))
     assert.deepEqual(r, { deleted: 3, bytes: 3, failed: ['evil', 'nope'] })
     assert.deepEqual(trashed.map((p) => path.basename(p)), ['a.md'])
     assert.deepEqual(readArtifacts(repo).map((i) => i.id), ['evil'])
@@ -160,12 +160,51 @@ test('a symlink never leads out of the store, for reading or deleting', () => {
       assert.equal(fileOf(repo, a), null)
       assert.equal(previewOf(repo, a).kind, 'none')
     }
-    const r = deleteArtifacts(repo, ['l', 'dl'], (p) => (trashed.push(p), true))
+    const r = deleteArtifacts(repo, ['l', 'dl'], (fs_) => (trashed.push(...fs_), fs_))
     assert.deepEqual(r.failed.sort(), ['dl', 'l'])
     assert.deepEqual(trashed, [])
     assert.ok(fs.existsSync(path.join(outside, 'key')))
   } finally {
     fs.rmSync(repo, { recursive: true, force: true })
     fs.rmSync(outside, { recursive: true, force: true })
+  }
+})
+
+test('a big delete trashes files 50 at a time and writes each batch\'s delete lines as it goes', () => {
+  const ids = Array.from({ length: 120 }, (_, i) => 'f' + i)
+  const repo = store(
+    ids.map((id) => add(id, '2026-12-01T10:00:00Z', { kind: 'doc', path: `files/d/${id}.md`, size: 1, mime: 'text/markdown' })),
+    Object.fromEntries(ids.map((id) => [`files/d/${id}.md`, 'x'])),
+  )
+  const idx = path.join(repo, '.git', 'factory', 'artifacts', 'index.jsonl')
+  const calls: number[] = []
+  try {
+    const r = deleteArtifacts(repo, ids, (files) => {
+      calls.push(files.length)
+      if (calls.length === 3) throw new Error('Finder stopped')
+      return files.slice(1)
+    })
+    assert.deepEqual(calls, [50, 50, 20])
+    assert.equal(r.deleted, 98)
+    assert.equal(r.failed.length, 22)
+    assert.ok(r.failed.includes('f0') && r.failed.includes('f50') && r.failed.includes('f119'))
+    const deletes = fs.readFileSync(idx, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((d) => d.op === 'delete')
+    assert.equal(deletes.length, 98)
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true })
+  }
+})
+
+test('a delete line never glues onto a last line that lost its newline', () => {
+  const repo = store([add('a', '2026-12-01T10:00:00Z', { kind: 'link', url: 'https://x' })])
+  const idx = path.join(repo, '.git', 'factory', 'artifacts', 'index.jsonl')
+  fs.appendFileSync(idx, '{"schema":"bot-artifacts/1","op":"add","id":"cut"')
+  try {
+    deleteArtifacts(repo, ['a'], (f) => f)
+    const lines = fs.readFileSync(idx, 'utf8').split('\n')
+    assert.equal(JSON.parse(lines[2]).op, 'delete')
+    assert.deepEqual(readArtifacts(repo), [])
+  } finally {
+    fs.rmSync(repo, { recursive: true, force: true })
   }
 })

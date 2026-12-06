@@ -202,38 +202,73 @@ export function previewOf(projectPath: string, a: Artifact): Preview {
   return { kind: 'none' }
 }
 
-/** Moves a file to the macOS Trash through Finder, so a mistake can be undone there. */
-export function finderTrash(file: string): boolean {
+/** Moves files to the macOS Trash through Finder in one call, so a mistake can be undone there. Returns the ones that left. */
+export function finderTrash(files: string[]): string[] {
+  const script = ['on run argv', 'set l to {}', 'repeat with p in argv', 'set end of l to (POSIX file (contents of p) as alias)', 'end repeat',
+    'tell application "Finder" to delete l', 'end run']
   try {
-    execFileSync('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'tell application "Finder" to delete (POSIX file (item 1 of argv) as alias)', '-e', 'end run', file], { stdio: 'ignore', timeout: 20_000 })
-    return !fs.existsSync(file)
+    execFileSync('/usr/bin/osascript', [...script.flatMap((l) => ['-e', l]), ...files], { stdio: 'ignore', timeout: 60_000 })
   } catch {
-    return false
+    /* some may still have gone: checked below */
   }
+  return files.filter((f) => !fs.existsSync(f))
 }
 
-/** Deletes artifacts: files go to the Trash, links only leave the index; each gets a delete line. A path outside the store is refused. */
-export function deleteArtifacts(projectPath: string, ids: string[], trash: (file: string) => boolean = finderTrash): { deleted: number; bytes: number; failed: string[] } {
+const TRASH_BATCH = 50
+
+/** Appends lines, starting on a fresh line even when the last one lost its newline. */
+function appendLines(file: string, lines: string[]): void {
+  let lead = ''
+  try {
+    const fd = fs.openSync(file, 'r')
+    try {
+      const size = fs.fstatSync(fd).size
+      const b = Buffer.alloc(1)
+      if (size > 0 && fs.readSync(fd, b, 0, 1, size - 1) === 1 && b[0] !== 10) lead = '\n'
+    } finally {
+      fs.closeSync(fd)
+    }
+  } catch {
+    /* no file yet */
+  }
+  fs.appendFileSync(file, lead + lines.join(''))
+}
+
+/** Deletes artifacts: files go to the Trash (50 per Finder call), links only leave the index. Each batch's delete lines are
+ * written as soon as it is done, so a stop midway loses nothing. A path outside the store is refused. */
+export function deleteArtifacts(projectPath: string, ids: string[], trash: (files: string[]) => string[] = finderTrash): { deleted: number; bytes: number; failed: string[] } {
   const live = new Map(readArtifacts(projectPath).map((a) => [a.id, a]))
-  const done: string[] = [], failed: string[] = []
-  let bytes = 0
+  const failed: string[] = []
+  const links: string[] = [], files: { id: string; file: string; size: number }[] = []
   for (const id of ids) {
     const a = live.get(id)
     if (!a) { failed.push(id); continue }
-    if (a.path) {
-      const f = fileOf(projectPath, a)
-      if (!f) { failed.push(id); continue }
-      if (fs.existsSync(f)) {
-        const size = fs.statSync(f).size
-        if (!trash(f)) { failed.push(id); continue }
-        bytes += size
-      }
-    }
-    done.push(id)
+    if (!a.path) { links.push(id); continue }
+    const f = fileOf(projectPath, a)
+    if (!f) { failed.push(id); continue }
+    if (fs.existsSync(f)) files.push({ id, file: f, size: fs.statSync(f).size })
+    else links.push(id) // already gone: only its line is left
   }
-  if (done.length) {
+  let deleted = 0, bytes = 0
+  const record = (done: string[]) => {
+    if (!done.length) return
     const time = new Date().toISOString().replace(/\.\d+Z$/, 'Z')
-    fs.appendFileSync(indexFile(projectPath), done.map((id) => JSON.stringify({ schema: ARTIFACTS_SCHEMA, op: 'delete', id, time, by: 'owner' }) + '\n').join(''))
+    appendLines(indexFile(projectPath), done.map((id) => JSON.stringify({ schema: ARTIFACTS_SCHEMA, op: 'delete', id, time, by: 'owner' }) + '\n'))
+    deleted += done.length
   }
-  return { deleted: done.length, bytes, failed }
+  record(links)
+  for (let i = 0; i < files.length; i += TRASH_BATCH) {
+    const batch = files.slice(i, i + TRASH_BATCH)
+    let gone: Set<string>
+    try {
+      gone = new Set(trash(batch.map((b) => b.file)))
+    } catch {
+      gone = new Set()
+    }
+    const done = batch.filter((b) => gone.has(b.file))
+    for (const b of batch) if (!gone.has(b.file)) failed.push(b.id)
+    bytes += done.reduce((n, b) => n + b.size, 0)
+    record(done.map((b) => b.id))
+  }
+  return { deleted, bytes, failed }
 }
