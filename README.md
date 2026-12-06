@@ -79,9 +79,12 @@ The **Observed workflow** table lists every move, a starting point for designing
 
 ## Milestones
 
-Press `m` for the delivery board: each milestone with its due date, progress bar and forecast, and
-under it every task with its stage, promised date, current ETA, what it is stuck on and who acts,
-and the tokens it has cost so far. It reads `<project>/.git/factory/board.json`, a small open format
+Press `m` for the delivery board, made to be read at a glance: one line on the next milestone and
+whether it lands on time, totals for done, in progress, stuck and waiting on you, a roadmap of every
+dated milestone against today (done so far, forecast, due), a card per milestone with its split by
+stage, the tasks only you can unblock, how long stuck work has waited, and tasks finished per day.
+Click a milestone for its tasks: stage, promised date, current ETA, what it is stuck on, who acts and
+the tokens each has cost. It reads `<project>/.git/factory/board.json`, a small open format
 kept in this repo, [spec/bot-board](spec/bot-board/README.md); Orca Bot Factory writes it with its
 daily stuck report. Without the file the view says how to get it.
 

@@ -123,6 +123,64 @@
   .mbar { height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; }
   .mbar i { display: block; height: 100%; background: var(--grn); }
   .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  a, a:visited { color: var(--blu); }
+  /* milestones overview (mv-) */
+  .mv-hero { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 16px; align-items: center; padding: 14px 16px; margin-bottom: 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: linear-gradient(135deg, rgba(91,140,255,.16), rgba(61,214,198,.06) 60%, transparent), var(--pn); }
+  .mv-hero .eyebrow { display: flex; justify-content: space-between; gap: 10px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--mu); margin-bottom: 4px; }
+  .mv-hero h2 { margin: 0 0 5px; font-size: 17px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+  .mv-hero p { margin: 0; color: var(--tx2); font-size: 12.5px; }
+  .mv-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; }
+  .mv-chips span { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line2); background: var(--pn2); }
+  .mv-ok { color: var(--grn); } .mv-risk { color: var(--yel); } .mv-late { color: var(--red); } .mv-you { color: var(--pnk); } .mv-unknown, .mv-parked { color: var(--mu); }
+  .mv-road .row { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: center; min-height: 38px; border-top: 1px solid var(--line); }
+  .mv-road .nm { font-size: 12.5px; padding-right: 10px; min-width: 0; }
+  .mv-road .nm b { font-weight: 500; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mv-road .nm small { display: block; color: var(--mu); font-size: 10.5px; }
+  .mv-road .ln { position: relative; height: 38px; }
+  .mv-road .ax { position: relative; height: 18px; font-size: 10.5px; color: var(--mu); }
+  .mv-road .ax span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .mv-road .bar { position: absolute; top: 11px; height: 16px; border-radius: 5px; background: var(--row); border: 1px solid var(--line2); overflow: hidden; }
+  .mv-road .bar i { position: absolute; left: 0; top: 0; bottom: 0; opacity: .75; }
+  .mv-road .bar em { position: absolute; right: 6px; top: 0; font: 600 10.5px/15px var(--mono); font-style: normal; }
+  .mv-road .due { position: absolute; top: 6px; width: 2px; height: 26px; background: var(--tx2); }
+  .mv-road .eta { position: absolute; top: 14px; width: 10px; height: 10px; transform: translate(-5px) rotate(45deg); border: 2px solid var(--pn); border-radius: 2px; }
+  .mv-road .now { position: absolute; top: 0; bottom: 0; border-left: 1px dashed var(--yel); opacity: .8; }
+  .mv-legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--tx2); margin-top: 8px; }
+  .mv-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  .mv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; margin-bottom: 12px; }
+  .mv-card { background: var(--pn); border: 1px solid var(--line); border-radius: 10px; padding: 12px 13px; display: grid; gap: 9px; cursor: pointer; transition: border-color .15s, transform .15s; min-width: 0; text-align: left; color: inherit; font: inherit; }
+  .mv-card:hover { border-color: var(--blu); transform: translateY(-1px); }
+  .mv-card .top { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 11px; align-items: center; }
+  .mv-card h3 { margin: 0; font-size: 13.5px; font-weight: 620; line-height: 1.3; }
+  .mv-goal { font: 600 10.5px var(--mono); padding: 1px 6px; border-radius: 4px; background: var(--row); color: var(--tea); margin-right: 6px; }
+  .mv-card .st { font-size: 11.5px; margin-top: 3px; }
+  .mv-seg { display: flex; height: 9px; border-radius: 99px; overflow: hidden; background: var(--row); }
+  .mv-seg i { display: block; height: 100%; }
+  .mv-segl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; font-size: 10.5px; color: var(--mu); }
+  .mv-segl b { display: block; font: 700 14px var(--mono); color: var(--tx); }
+  .mv-segl i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; }
+  .mv-foot { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: var(--tx2); border-top: 1px solid var(--line); padding-top: 7px; }
+  .mv-two { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; }
+  .mv-it { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 7px 9px; border-radius: 7px; background: var(--pn2); border: 1px solid var(--line); font-size: 12.5px; margin-bottom: 6px; color: inherit; text-decoration: none; }
+  .mv-it:hover { border-color: var(--pnk); }
+  a.mv-it, a.mv-it:visited { color: var(--tx); }
+  .mv-it .n { font: 600 11.5px var(--mono); color: var(--blu); }
+  .mv-it .why { display: block; font-size: 11px; color: var(--mu); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mv-age { font: 600 11px var(--mono); padding: 2px 7px; border-radius: 99px; background: rgba(232,107,214,.12); color: var(--pnk); white-space: nowrap; }
+  .mv-ar { display: grid; grid-template-columns: 66px minmax(0, 1fr) 30px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--tx2); margin-bottom: 7px; }
+  .mv-ar .b { height: 11px; border-radius: 4px; background: var(--row); overflow: hidden; }
+  .mv-ar .b i { display: block; height: 100%; }
+  .mv-back { margin-bottom: 10px; }
+  @media (max-width: 720px) {
+    .mv-hero { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
+    .mv-hero .eyebrow, .mv-chips { justify-content: center; }
+    .mv-two { grid-template-columns: minmax(0, 1fr); }
+    .mv-road .row { grid-template-columns: minmax(0, 1fr); padding-top: 6px; }
+    .mv-road .row.axis > :first-child { display: none; }
+    .mv-road .ax span.odd { display: none; }
+    .mv-segl { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 5px; }
+  }
   .tag.ok { color: var(--grn); border-color: rgba(74, 222, 128, 0.4); }
   .segbar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; gap: 1px; }
   .segbar i { display: block; height: 100%; }
@@ -349,7 +407,7 @@
     if (S.view !== 'canvas') return
     if (quiet) { paintCanvas(); const l = document.getElementById('lanes'); if (l) l.innerHTML = lanes(C.data) } else render()
   }
-  const B = { data: null, loading: false, project: '' }
+  const B = { data: null, loading: false, project: '', open: '' }
   async function loadBoard(refresh) {
     B.loading = true; render()
     try {
@@ -706,6 +764,57 @@
   // ---------- milestones ----------
   const STUCK = { 'needs-human-old': 'waiting on a person', 'eta-slipped': 'past its promised date', 'stage-old': 'too long in its stage',
     'max-rounds': 'at the round limit', 'preready-old': 'not ready yet', 'milestone-late': 'milestone late', 'dep-stuck': 'waits for stuck work' }
+  const MV_COL = { ok: 'var(--grn)', risk: 'var(--yel)', late: 'var(--red)', unknown: 'var(--mu)', parked: 'var(--mu)' }
+  const MV_PART = [['done', 'Done', 'var(--grn)'], ['ship', 'Review / QA', 'var(--tea)'], ['build', 'Building', 'var(--blu)'], ['queue', 'Ready', 'var(--vio)'], ['early', 'Not started', 'var(--line2)']]
+  const mvDay = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10))
+  const mvShort = (d) => d ? new Date(mvDay(d)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '–'
+  const mvDays = (a, b) => Math.round((mvDay(b) - mvDay(a)) / 864e5)
+  const mvAge = (h) => h == null ? '' : h < 24 ? `${Math.round(h)} h` : `${Math.round(h / 24)} d`
+  function mvStatus(m) {
+    if (m.status === 'parked') return 'No date · parked'
+    if (m.status === 'unknown') return 'No forecast yet'
+    return `${{ ok: 'On track', risk: 'Tight', late: 'Late' }[m.status]} · ETA ${mvShort(m.forecast)}`
+  }
+  function mvRing(pct, col, size, w, label) {
+    const r = (size - w) / 2, c = 2 * Math.PI * r, big = size > 100
+    return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="display:block">
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--row)" stroke-width="${w}"/>
+      ${pct > 0 ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-dasharray="${c * pct} ${c}" transform="rotate(-90 ${size / 2} ${size / 2})"/>` : ''}
+      <text x="50%" y="50%" text-anchor="middle" dy="${label ? -1 : 5}" fill="var(--tx)" font-family="var(--mono)" font-size="${big ? 24 : 15}" font-weight="700">${Math.round(pct * 100)}%</text>
+      ${label ? `<text x="50%" y="50%" text-anchor="middle" dy="${big ? 19 : 14}" fill="var(--mu)" font-family="var(--mono)" font-size="10">${label}</text>` : ''}</svg>`
+  }
+  function mvRoad(v) {
+    const ms = v.milestones.filter((m) => m.due)
+    if (!ms.length) return ''
+    const today = v.overview.today
+    const days = [today, ...ms.map((m) => m.due), ...ms.map((m) => m.start || today), ...ms.map((m) => m.forecast).filter(Boolean)].map(mvDay)
+    const lo = Math.min(...days) - 2 * 864e5, hi = Math.max(...days) + 3 * 864e5
+    const x = (d) => ((mvDay(d) - lo) / (hi - lo)) * 100
+    const ticks = []
+    for (let t = lo + 864e5; t < hi; t += Math.max(7, Math.round((hi - lo) / 864e5 / 6)) * 864e5) ticks.push(new Date(t).toISOString().slice(0, 10))
+    const rows = ms.map((m) => {
+      const col = MV_COL[m.status], pct = m.total ? m.closed / m.total : 0, s = m.start || today
+      return `<div class="row"><div class="nm"><b><span class="mono" style="color:var(--tea)">${esc(m.goal)}</span> ${esc(m.title.replace(/^G\d+ · /, ''))}</b><small>${m.closed}/${m.total} done · <span class="mv-${m.status}">${esc(mvStatus(m))}</span></small></div>
+        <div class="ln"><div class="now" style="left:${x(today)}%"></div>
+          <div class="bar" style="left:${x(s)}%;width:${Math.max(1, x(m.due) - x(s))}%" data-tip="${m.closed} of ${m.total} done"><i style="width:${pct * 100}%;background:${col}"></i><em>${m.closed}/${m.total}</em></div>
+          <div class="due" style="left:${x(m.due)}%" data-tip="due ${esc(mvShort(m.due))}"></div>
+          ${m.forecast ? `<div class="eta" style="left:${x(m.forecast)}%;background:${col}" data-tip="forecast ${esc(mvShort(m.forecast))}"></div>` : ''}</div></div>`
+    }).join('')
+    return panel('Roadmap', 'var(--blu)', `<div class="mv-road"><div class="row axis"><div></div><div class="ax">${ticks.map((t, i) => `<span class="${i % 2 ? 'odd' : ''}" style="left:${x(t)}%">${mvShort(t)}</span>`).join('')}<span style="left:${x(today)}%;color:var(--yel)">▼</span></div></div>${rows}</div>
+      <div class="mv-legend"><span><i style="background:var(--grn)"></i>on track</span><span><i style="background:var(--yel)"></i>tight (&lt; 3 days spare)</span><span><i style="background:var(--red)"></i>forecast after due</span><span>◆ forecast · | due · ┆ today</span></div>`, '', true)
+  }
+  function mvCard(m, today) {
+    const col = MV_COL[m.status], t = m.total || 1
+    const when = m.due ? ` <span class="mu">· due ${mvShort(m.due)} (${mvDays(today, m.due)} d)</span>` : ''
+    return `<button class="mv-card" data-act="bopen" data-m="${esc(m.title)}">
+      <div class="top">${mvRing(m.total ? m.closed / m.total : 0, col, 68, 8)}
+        <div style="min-width:0"><h3>${m.goal ? `<span class="mv-goal">${esc(m.goal)}</span>` : ''}${esc(m.title.replace(/^G\d+ · /, ''))}</h3>
+          <div class="st mv-${m.status}">${esc(mvStatus(m))}${when}</div></div></div>
+      <div class="mv-seg">${MV_PART.map(([k, l, c]) => m.parts[k] ? `<i style="width:${m.parts[k] / t * 100}%;background:${c}" data-tip="${l} ${m.parts[k]}"></i>` : '').join('')}</div>
+      <div class="mv-segl">${MV_PART.map(([k, l, c]) => `<span><b style="color:${m.parts[k] ? 'var(--tx)' : 'var(--mu)'}">${m.parts[k]}</b><i style="background:${c}"></i>${l}</span>`).join('')}</div>
+      <div class="mv-foot"><span>${m.total} tasks${m.tokens ? ` · <span class="mono">${fmt(m.tokens)}</span> tokens` : ''}</span>
+        <span>${m.stuck ? `<span class="${m.you ? 'mv-you' : 'mv-risk'}">${m.stuck} stuck${m.you ? `, ${m.you} need you` : ''}</span>` : '<span class="mv-ok">nothing stuck</span>'}</span></div></button>`
+  }
   function boardView() {
     const v = B.data
     if (!v) {
@@ -715,23 +824,43 @@
     const pick = v.projects.length > 1 ? `<select data-act="bproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
     if (v.missing) return panel('Milestones' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--blu)', pick + empty('No milestone board for this project',
       `<p>The project's factory writes <code>.git/factory/board.json</code> (the <code>bot-board/1</code> file: milestones with due dates and forecasts, tasks with promised date, ETA and what is stuck). Bot Metrics shows it here and adds the tokens each task cost.</p>`))
-    const t = v.totals
-    let h = `<div class="kpis">${kpi('var(--blu)', 'Open tasks', t.open, `${v.milestones.length} milestones`)}${kpi(t.stuck ? 'var(--red)' : 'var(--grn)', 'Stuck', t.stuck, 'tasks with a stuck flag')}${kpi(t.late ? 'var(--red)' : 'var(--grn)', 'Late milestones', t.late, 'forecast after due')}${kpi('var(--mu)', 'Board', esc((v.time || '').slice(5, 16).replace('T', ' ')), esc(v.project))}</div>`
+    const open = B.open && v.milestones.find((m) => m.title === B.open)
+    if (open) return `<div class="cvbar mv-back"><button class="btn" data-act="bopen" data-m="">← All milestones</button>${pick}</div>` + mvTasks(open)
+    const o = v.overview, n = o.next
+    const finished = o.donePerDay.reduce((a, d) => a + d.count, 0)
+    const head = n
+      ? `Next: ${esc(n.title)} — due ${mvShort(n.due)}${n.forecast ? `, forecast ${mvShort(n.forecast)}` : ''}.`
+      : 'No dated milestone has open work.'
+    let h = `<section class="mv-hero">${mvRing(o.total ? o.done / o.total : 0, 'var(--grn)', 124, 12, `${o.done} of ${o.total} done`)}
+      <div style="min-width:0"><div class="eyebrow"><span>${esc(v.project)} · delivery</span><span class="mono">updated ${esc((v.time || '').slice(11, 16))} · ${esc(mvShort(o.today))}</span></div>
+        <h2>${head}</h2>
+        <p>${o.dated} dated milestones: ${o.ok} on track, ${o.risk} tight, ${o.late} late. ${o.stuck} tasks are stuck; <span class="mv-you">${o.you} wait on you</span>.${o.donePerDay.length ? ` The bots finished ${finished} tasks in the last ${o.donePerDay.length} days.` : ''}</p>
+        <div class="mv-chips"><span class="mv-ok">● <b class="mono">${o.ok}</b> on track</span><span class="mv-risk">● <b class="mono">${o.risk}</b> tight</span><span class="mv-late">● <b class="mono">${o.late}</b> late</span><span class="mv-you">● <b class="mono">${o.you}</b> need you</span></div></div></section>`
+    h += `<div class="kpis">${kpi('var(--blu)', 'Open tasks', v.totals.open, `${v.milestones.length} milestones`)}${kpi('var(--grn)', 'Done', o.done, 'in dated milestones')}${kpi('var(--tea)', 'In progress', o.inProgress, 'building, review, QA')}${kpi('var(--org)', 'Stuck', o.stuck, 'past their stage time')}${kpi('var(--pnk)', 'Need you', o.you, 'only you can unblock')}${kpi('var(--yel)', 'Next due', n ? n.daysLeft + ' d' : '–', n ? mvShort(n.due) : '')}</div>`
     if (pick) h += `<div class="cvbar">${pick}</div>`
-    for (const m of v.milestones) {
-      const due = m.due ? `due ${esc(m.due)}` : 'no due date'
-      const fc = m.forecast ? ` · forecast ${esc(m.forecast)}` : ''
-      const right = `${due}${fc}${m.late ? ' <span class="tag warn">late</span>' : m.due ? ' <span class="tag ok">on time</span>' : ''}`
-      const bar = `<div style="padding:10px 14px 0"><div class="mbar" data-tip="${m.closed} done of ${m.open + m.closed}"><i style="width:${Math.round(m.done * 100)}%"></i></div>
-        <div class="mu" style="font-size:11.5px;margin:4px 0 10px">${m.closed} done · ${m.open} open${m.stuck ? ` · <span class="up">${m.stuck} stuck</span>` : ''}${m.slipped ? ` · <span class="up">${m.slipped} past promise</span>` : ''}</div></div>`
-      const rows = m.tasks.map((x) => `<div class="r"><span><a href="${esc(x.url)}" target="_blank">${esc(x.ref.replace('issue', ''))}</a></span><span style="font-family:var(--sans)" class="ell">${esc(x.title)}</span>
-        <span><span class="tag" style="margin:0">${esc(x.stage)}</span></span><span class="num s">${esc(x.promised || '–')}</span><span class="num ${x.slipped ? 'up' : ''}">${esc(x.eta || '–')}</span>
-        <span class="hide-n">${x.stuck.map((k) => `<span class="tag warn" data-tip="${esc((x.reason || '') + (x.who ? ' · who: ' + x.who : ''))}">${esc(STUCK[k] || k)}</span>`).join('')}</span><span class="num y">${x.tokens ? fmt(x.tokens) : '–'}</span></div>`).join('')
-      const tbl = m.tasks.length ? `<div class="tbl" style="--cols:58px minmax(120px,1.6fr) 92px 82px 82px minmax(90px,1.2fr) 64px;--ncols:50px minmax(90px,1fr) 80px 70px 70px 56px">
-        <div class="h"><span>Task</span><span>Title</span><span>Stage</span><span class="num">Promised</span><span class="num">ETA</span><span class="hide-n">Stuck</span><span class="num">Tokens</span></div>${rows}</div>` : '<div class="mu">No open tasks.</div>'
-      h += panel(esc(m.title), m.late ? 'var(--red)' : m.due ? 'var(--blu)' : 'var(--mu)', bar + tbl, right)
-    }
+    h += mvRoad(v)
+    h += `<div class="cvbar" style="justify-content:space-between"><span class="mu" style="font-size:11px;letter-spacing:.08em;text-transform:uppercase">Milestones</span><span class="mu" style="font-size:11px">click one for its tasks</span></div>`
+    h += `<div class="mv-cards">${v.milestones.map((m) => mvCard(m, o.today)).join('')}</div>`
+    const AG = [['< 1 day', 'var(--grn)'], ['1–3 days', 'var(--yel)'], ['3–7 days', 'var(--org)'], ['> 7 days', 'var(--red)']], amax = Math.max(1, ...o.aging)
+    const wait = o.waiting.slice(0, 6).map((w) => `<a class="mv-it" href="${esc(w.url)}" target="_blank"><span class="n">${esc(w.ref.replace('issue', ''))}</span><span style="min-width:0"><span class="ell" style="display:block">${esc(w.title)}</span><span class="why">${esc(w.reason || '')}${w.milestone ? ' · ' + esc(w.milestone) : ''}</span></span><span class="mv-age">${mvAge(w.stuck_h)}</span></a>`).join('')
+    const more = o.waiting.length > 6 ? `<div class="mu" style="font-size:11.5px">+ ${o.waiting.length - 6} more</div>` : ''
+    const dmax = Math.max(1, ...o.donePerDay.map((d) => d.count)), nd = o.donePerDay.length
+    const spark = nd ? `<div class="mu" style="display:flex;justify-content:space-between;font-size:11px;margin:12px 0 4px"><span>FINISHED PER DAY · ${nd} DAYS</span><span class="mono mv-ok">${finished} · ~${Math.round(finished / nd)}/day</span></div>
+      <svg width="100%" height="54" viewBox="0 0 ${nd * 20} 54" preserveAspectRatio="none">${o.donePerDay.map((d, i) => `<rect x="${i * 20 + 2}" y="${52 - (d.count / dmax) * 48}" width="15" height="${Math.max(1, (d.count / dmax) * 48)}" rx="2" fill="var(--grn)" opacity="${0.45 + i / (nd * 2)}"><title>${esc(d.date)}: ${d.count}</title></rect>`).join('')}</svg>` : ''
+    h += `<div class="mv-two">${panel('Waiting on you', 'var(--pnk)', wait ? wait + more : empty('Nothing waits on you', ''), `${o.you}`, true)}
+      ${panel('Backlog health', 'var(--org)', AG.map(([l, c], i) => `<div class="mv-ar"><span>${l}</span><div class="b"><i style="width:${o.aging[i] / amax * 100}%;background:${c}"></i></div><span class="mono">${o.aging[i]}</span></div>`).join('') + spark, 'stuck tasks by age', true)}</div>`
     return h
+  }
+  function mvTasks(m) {
+    const due = m.due ? `due ${esc(mvShort(m.due))}` : 'no due date'
+    const fc = m.forecast ? ` · forecast ${esc(mvShort(m.forecast))}` : ''
+    const right = `${due}${fc} · <span class="mv-${m.status}">${esc(mvStatus(m).split(' · ')[0])}</span>`
+    const rows = m.tasks.map((x) => `<div class="r"><span><a href="${esc(x.url)}" target="_blank">${esc(x.ref.replace('issue', ''))}</a></span><span style="font-family:var(--sans)" class="ell">${esc(x.title)}</span>
+      <span><span class="tag" style="margin:0">${esc(x.stage)}</span></span><span class="num s">${esc(x.promised || '–')}</span><span class="num ${x.slipped ? 'up' : ''}">${esc(x.eta || '–')}</span>
+      <span class="hide-n">${x.stuck.map((k) => `<span class="tag warn" data-tip="${esc((x.reason || '') + (x.who ? ' · who: ' + x.who : ''))}">${esc(STUCK[k] || k)}</span>`).join('')}</span><span class="num y">${x.tokens ? fmt(x.tokens) : '–'}</span></div>`).join('')
+    const tbl = m.tasks.length ? `<div class="tbl" style="--cols:58px minmax(120px,1.6fr) 92px 82px 82px minmax(90px,1.2fr) 64px;--ncols:50px minmax(90px,1fr) 80px 70px 70px 56px">
+      <div class="h"><span>Task</span><span>Title</span><span>Stage</span><span class="num">Promised</span><span class="num">ETA</span><span class="hide-n">Stuck</span><span class="num">Tokens</span></div>${rows}</div>` : '<div class="mu">No open tasks.</div>'
+    return mvCard(m, B.data.overview.today).replace('<button class="mv-card"', '<div class="mv-card" style="cursor:default;margin-bottom:12px"').replace(/<\/button>$/, '</div>') + panel(esc(m.title), MV_COL[m.status], tbl, right)
   }
 
   // ---------- notes ----------
@@ -1002,6 +1131,7 @@
     if (a === 'days') { S.days = Number(el.dataset.d); load(false); return }
     if (a === 'hours') { C.hours = Number(el.dataset.h); C.T = null; cstop(); loadCanvas(false); return }
     if (a === 'refresh') { S.view === 'canvas' ? loadCanvas(true) : S.view === 'board' ? loadBoard(true) : load(true); return }
+    if (a === 'bopen') { B.open = el.dataset.m || ''; render(); app.scrollTop = 0; window.scrollTo(0, 0); return }
     if (a === 'toggle') { S.open[el.dataset.c] = !S.open[el.dataset.c]; S.view === 'where' || S.view === 'usage' ? render() : go('where'); return }
     if (a === 'gocat') { S.open[el.dataset.c] = true; S.view === 'where' ? render() : go('where'); return }
     if (a === 'small') { S.small = !S.small; render(); return }
