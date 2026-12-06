@@ -2,6 +2,7 @@
 // It only reads files (Claude Code and Codex transcripts, each project's factory run log) and writes its own
 // cache in ~/.orca/state/bot-metrics. It sends nothing anywhere.
 import type { OrcaWorkerApi } from 'orca/worker'
+import { buildBoard, readBoard } from './board'
 import { buildCanvas } from './canvas'
 import { dayOf, readRuns, scan, type Run, type Session } from './collect'
 import { build, sessionDetail, type Filter, type Marker, type Summary } from './summary'
@@ -59,6 +60,16 @@ export default function activate(orca: OrcaWorkerApi): void {
     await ensureScan(Boolean(refresh))
     const h = Math.min(24 * 14, Math.max(1, Math.round(hours) || 24))
     return buildCanvas(sessions, runLogs(), typeof project === 'string' ? project : '', h, Date.now())
+  })
+
+  orca.panels.handle('board.get', async ({ project, refresh }) => {
+    await ensureScan(Boolean(refresh))
+    const paths = new Map<string, string>()
+    for (const s of sessions) if (s.project && s.projectPath && !paths.has(s.project)) paths.set(s.project, s.projectPath)
+    const projects = [...paths.keys()].sort()
+    const withBoard = projects.filter((p) => readBoard(paths.get(p)!))
+    const pick = typeof project === 'string' && paths.has(project) ? project : withBoard[0] ?? projects[0] ?? ''
+    return buildBoard(pick ? readBoard(paths.get(pick)!) : null, sessions.filter((s) => s.project === pick), pick, projects)
   })
 
   orca.panels.handle('session.get', async ({ id }) => {

@@ -4,7 +4,7 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 
-export function makeHome(now: number): { home: string; project: string } {
+export function makeHome(now: number, ws = 'bot-reviewer-20261130T101045'): { home: string; project: string } {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-metrics-'))
   const project = path.join(home, 'demo')
   const iso = (ms: number) => new Date(ms).toISOString()
@@ -12,7 +12,7 @@ export function makeHome(now: number): { home: string; project: string } {
   const prompt = `Project: demo (${project}, GitHub o/demo). Station: reviewer. Follow ${project}/factory/RUN.md.`
   const claude = [
     { type: 'user', timestamp: iso(t), sessionId: 's-claude', message: { content: prompt } },
-    { type: 'assistant', timestamp: iso(t + 1000), sessionId: 's-claude', message: { id: 'm1', model: 'claude-fable-5-2', usage: { input_tokens: 10, cache_creation_input_tokens: 1000, cache_read_input_tokens: 5000, output_tokens: 90 }, content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: `cd ${project}-wt/bot-reviewer-20261130T101045 && factory/bin/verdict.sh 7 review pass r.md` } }] } },
+    { type: 'assistant', timestamp: iso(t + 1000), sessionId: 's-claude', message: { id: 'm1', model: 'claude-fable-5-2', usage: { input_tokens: 10, cache_creation_input_tokens: 1000, cache_read_input_tokens: 5000, output_tokens: 90 }, content: [{ type: 'tool_use', id: 't1', name: 'Bash', input: { command: `cd ${project}-wt/${ws} && factory/bin/verdict.sh 7 review pass r.md` } }] } },
     // The same reply written twice (as transcripts do while streaming): must count once.
     { type: 'assistant', timestamp: iso(t + 1000), sessionId: 's-claude', message: { id: 'm1', model: 'claude-fable-5-2', usage: { input_tokens: 10, cache_creation_input_tokens: 1000, cache_read_input_tokens: 5000, output_tokens: 90 }, content: [{ type: 'text', text: 'working' }] } },
     // The tool's output and a harness list arrive before the next call; they share its context growth.
@@ -44,7 +44,7 @@ export function makeHome(now: number): { home: string; project: string } {
   const runs = [
     { time: iso(t - 7_200_000), station: 'builder-opus', ref: 'pr#7', result: 'opened' },
     { time: iso(t - 3_600_000), station: 'review', ref: 'pr#7', result: 'changes' },
-    { time: iso(t + 2500), station: 'review', ref: 'pr#7', result: 'pass', ws: 'bot-reviewer-20261130T101045' },
+    { time: iso(t + 2500), station: 'review', ref: 'pr#7', result: 'pass', ws },
     { time: iso(t + 3000), station: 'shipper', ref: 'pr#7', result: 'merged' }
   ]
   fs.mkdirSync(path.join(project, '.git', 'factory'), { recursive: true })

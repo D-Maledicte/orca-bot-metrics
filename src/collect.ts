@@ -20,7 +20,7 @@ export type Session = {
   noreply: boolean
   t0: number
   t1: number
-  ws: string // bot worktree name of the run, e.g. bot-reviewer-20261130T101045
+  ws: string // bot worktree name of the run, e.g. bot-reviewer-20261130T101045 or bot-reviewer-20261202T124237-48211-17250
   pr: number // best guess of the PR this run worked on, 0 when unknown
   sub: boolean
   /** Where the tokens went, per day (see attrib.ts). */
@@ -57,7 +57,7 @@ export function dayOf(ms: number): string {
 }
 
 const STATION_RE = /Project: (\S+) \((\/[^,)]+),.*?Station: ([\w-]+)/
-const WS_RE = /-wt\/(bot-[a-z-]+-\d{8}T\d{6})/
+const WS_RE = /-wt\/(bot-[a-z-]+-\d{8}T\d{6}(?:-\d+-\d+)?)/
 const PR_RES = [/verdict\.sh (\d{1,5}) /g, /pull\/(\d{1,5})/g, /\bPR=(\d{1,5})\b/g, /pr checkout "?(\d{1,5})/g, /pr#(\d{1,5})/g]
 
 function classify(first: string): { kind: string; project: string; projectPath: string } {

@@ -50,6 +50,23 @@ test('counts each reply once, splits Codex cached input, and joins a run to its 
   }
 })
 
+// Worktree names: old bot-<station>-<ts>, new bot-<station>-<ts>-<pid>-<random> (Orca Bot Factory).
+for (const ws of ['bot-reviewer-20261130T101045', 'bot-reviewer-20261202T124237-48211-17250']) {
+  test(`joins a run to its PR by the whole worktree name ${ws}`, async () => {
+    const now = Date.now()
+    const { home, project } = makeHome(now, ws)
+    try {
+      const { sessions } = await scan(30, home)
+      const claude = sessions.find((s) => s.prov === 'claude')!
+      assert.equal(claude.ws, ws)
+      const s = build({ sessions, runs: { demo: readRuns(project) }, days: 7, now, markers: [], scan: null, scanning: false })
+      assert.deepEqual([s.prs.length, s.prs[0].pr, s.prs[0].exact], [1, 7, true])
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+  })
+}
+
 const flat = (s: Session) => {
   const out: Record<string, [number, number]> = {}
   for (const d of Object.values(s.bd)) for (const [k, v] of Object.entries(d)) {

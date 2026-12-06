@@ -120,6 +120,9 @@
   .tbl .r.wrap > :first-child { white-space: normal; }
   .tag { display: inline-block; font-family: var(--sans); font-size: 10.5px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--line2); color: var(--mu); margin-left: 5px; line-height: 16px; }
   .tag.warn { color: var(--org); border-color: rgba(240, 138, 75, 0.45); }
+  .mbar { height: 6px; border-radius: 3px; background: var(--line2); overflow: hidden; }
+  .mbar i { display: block; height: 100%; background: var(--grn); }
+  .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tag.ok { color: var(--grn); border-color: rgba(74, 222, 128, 0.4); }
   .segbar { display: flex; height: 10px; border-radius: 2px; overflow: hidden; gap: 1px; }
   .segbar i { display: block; height: 100%; }
@@ -255,6 +258,7 @@
     usage: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
     where: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h10M4 18h6"/><circle cx="18" cy="16" r="3"/><path d="m20.2 18.2 1.8 1.8"/></svg>',
     canvas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.5" y="4" width="6" height="5" rx="1.2"/><rect x="15.5" y="4" width="6" height="5" rx="1.2"/><rect x="9" y="15" width="6" height="5" rx="1.2"/><path d="M8.5 6.5h7M5.5 9v3.5h6.5V15M18.5 9v3.5H12"/></svg>',
+    board: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/><path d="M9 21h-4"/></svg>',
     runs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V9M9 19V5M14 19v-7M19 19v-4"/></svg>',
     prs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="18" r="2.2"/><path d="M6 8.2v7.6M18 15.8V10a3 3 0 0 0-3-3h-4m0 0 2.5-2.5M11 7l2.5 2.5"/></svg>',
     notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3.5h9l3.5 3.5v13.5H6z"/><path d="M9 11h6M9 15h6"/></svg>',
@@ -264,7 +268,7 @@
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>'
   }
-  const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
+  const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['board', 'Milestones'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
 
   const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
   const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false }
@@ -345,6 +349,18 @@
     if (S.view !== 'canvas') return
     if (quiet) { paintCanvas(); const l = document.getElementById('lanes'); if (l) l.innerHTML = lanes(C.data) } else render()
   }
+  const B = { data: null, loading: false, project: '' }
+  async function loadBoard(refresh) {
+    B.loading = true; render()
+    try {
+      B.data = await call('board.get', { project: B.project, refresh: !!refresh }, 180000)
+      B.project = B.data.project
+    } catch (e) {
+      S.err = errText(e)
+    }
+    B.loading = false
+    if (S.view === 'board') render()
+  }
   async function openSession(id) {
     stopReplay()
     cstop()
@@ -369,8 +385,8 @@
   function shell() {
     const chips = Object.entries(S.filter).filter(([, v]) => v).map(([k, v]) =>
       `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
-    const busy = S.view === 'canvas' ? C.loading : S.loading
-    const period = S.view === 'canvas'
+    const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.loading
+    const period = S.view === 'board' ? '' : S.view === 'canvas'
       ? `<div class="seg">${[[6, '6H'], [24, '24H'], [72, '3D'], [168, '7D']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
       : `<div class="seg">${[[1, '24 Hours'], [7, '7 Days'], [14, '14 Days']].map(([d, l]) => `<button data-act="days" data-d="${d}" class="${S.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>`
     return `<nav class="rail"><div class="logo">${ICON.logo}</div>${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}" data-tip="${l}">${ICON[k]}</button>`).join('')}</nav>
@@ -380,12 +396,13 @@
         <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body()}</div>
         <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
-          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
+          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>m</kbd>milestones</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
       </div>`
   }
   function body() {
     const d = S.data
     if (S.view === 'canvas') return canvasView()
+    if (S.view === 'board') return boardView()
     if (!d) {
       if (S.err) return '<button class="btn" data-act="refresh">Try again</button>'
       return `<div class="pn"><div class="bd"><div class="mu">Reading the bots' transcripts… the first scan takes a few seconds.</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
@@ -686,6 +703,37 @@
         <span class="num">${p.sessions}</span><span class="num ${p.sentBack ? 'y' : 's'}">${p.sentBack || '–'}</span><span>${p.state ? `<span class="tag ok" style="margin:0">${esc(p.state)}</span>` : '<span class="tag" style="margin:0">open</span>'}</span><span class="num y">${fmt(p.total)}</span></div>`).join('')}</div>`, 'each run counted in full')
   }
 
+  // ---------- milestones ----------
+  const STUCK = { 'needs-human-old': 'waiting on a person', 'eta-slipped': 'past its promised date', 'stage-old': 'too long in its stage',
+    'max-rounds': 'at the round limit', 'preready-old': 'not ready yet', 'milestone-late': 'milestone late', 'dep-stuck': 'waits for stuck work' }
+  function boardView() {
+    const v = B.data
+    if (!v) {
+      if (!B.loading) setTimeout(() => loadBoard(false), 0)
+      return `<div class="pn"><div class="bd"><div class="mu">Reading the milestone board…</div><div class="skel"></div></div></div>`
+    }
+    const pick = v.projects.length > 1 ? `<select data-act="bproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
+    if (v.missing) return panel('Milestones' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--blu)', pick + empty('No milestone board for this project',
+      `<p>The project's factory writes <code>.git/factory/board.json</code> (the <code>bot-board/1</code> file: milestones with due dates and forecasts, tasks with promised date, ETA and what is stuck). Bot Metrics shows it here and adds the tokens each task cost.</p>`))
+    const t = v.totals
+    let h = `<div class="kpis">${kpi('var(--blu)', 'Open tasks', t.open, `${v.milestones.length} milestones`)}${kpi(t.stuck ? 'var(--red)' : 'var(--grn)', 'Stuck', t.stuck, 'tasks with a stuck flag')}${kpi(t.late ? 'var(--red)' : 'var(--grn)', 'Late milestones', t.late, 'forecast after due')}${kpi('var(--mu)', 'Board', esc((v.time || '').slice(5, 16).replace('T', ' ')), esc(v.project))}</div>`
+    if (pick) h += `<div class="cvbar">${pick}</div>`
+    for (const m of v.milestones) {
+      const due = m.due ? `due ${esc(m.due)}` : 'no due date'
+      const fc = m.forecast ? ` · forecast ${esc(m.forecast)}` : ''
+      const right = `${due}${fc}${m.late ? ' <span class="tag warn">late</span>' : m.due ? ' <span class="tag ok">on time</span>' : ''}`
+      const bar = `<div style="padding:10px 14px 0"><div class="mbar" data-tip="${m.closed} done of ${m.open + m.closed}"><i style="width:${Math.round(m.done * 100)}%"></i></div>
+        <div class="mu" style="font-size:11.5px;margin:4px 0 10px">${m.closed} done · ${m.open} open${m.stuck ? ` · <span class="up">${m.stuck} stuck</span>` : ''}${m.slipped ? ` · <span class="up">${m.slipped} past promise</span>` : ''}</div></div>`
+      const rows = m.tasks.map((x) => `<div class="r"><span><a href="${esc(x.url)}" target="_blank">${esc(x.ref.replace('issue', ''))}</a></span><span style="font-family:var(--sans)" class="ell">${esc(x.title)}</span>
+        <span><span class="tag" style="margin:0">${esc(x.stage)}</span></span><span class="num s">${esc(x.promised || '–')}</span><span class="num ${x.slipped ? 'up' : ''}">${esc(x.eta || '–')}</span>
+        <span class="hide-n">${x.stuck.map((k) => `<span class="tag warn" data-tip="${esc((x.reason || '') + (x.who ? ' · who: ' + x.who : ''))}">${esc(STUCK[k] || k)}</span>`).join('')}</span><span class="num y">${x.tokens ? fmt(x.tokens) : '–'}</span></div>`).join('')
+      const tbl = m.tasks.length ? `<div class="tbl" style="--cols:58px minmax(120px,1.6fr) 92px 82px 82px minmax(90px,1.2fr) 64px;--ncols:50px minmax(90px,1fr) 80px 70px 70px 56px">
+        <div class="h"><span>Task</span><span>Title</span><span>Stage</span><span class="num">Promised</span><span class="num">ETA</span><span class="hide-n">Stuck</span><span class="num">Tokens</span></div>${rows}</div>` : '<div class="mu">No open tasks.</div>'
+      h += panel(esc(m.title), m.late ? 'var(--red)' : m.due ? 'var(--blu)' : 'var(--mu)', bar + tbl, right)
+    }
+    return h
+  }
+
   // ---------- notes ----------
   function notesView(d) {
     return panel('Change log', 'var(--vio)', `<p class="mu" style="margin-top:0">Write down what you changed (a model, a prompt, a schedule). It shows on that day in the timeline so you can see whether the change paid off.</p>
@@ -953,7 +1001,7 @@
     if (a === 'view') { go(el.dataset.v); return }
     if (a === 'days') { S.days = Number(el.dataset.d); load(false); return }
     if (a === 'hours') { C.hours = Number(el.dataset.h); C.T = null; cstop(); loadCanvas(false); return }
-    if (a === 'refresh') { S.view === 'canvas' ? loadCanvas(true) : load(true); return }
+    if (a === 'refresh') { S.view === 'canvas' ? loadCanvas(true) : S.view === 'board' ? loadBoard(true) : load(true); return }
     if (a === 'toggle') { S.open[el.dataset.c] = !S.open[el.dataset.c]; S.view === 'where' || S.view === 'usage' ? render() : go('where'); return }
     if (a === 'gocat') { S.open[el.dataset.c] = true; S.view === 'where' ? render() : go('where'); return }
     if (a === 'small') { S.small = !S.small; render(); return }
@@ -969,6 +1017,7 @@
     if (a === 'unmark') call('markers.remove', { day: el.dataset.day, label: el.dataset.label }, 10000).then(() => load(false))
   })
   app.addEventListener('change', (e) => {
+    if (e.target.dataset.act === 'bproject') { B.project = e.target.value; loadBoard(false); return }
     if (e.target.dataset.act === 'project') { C.project = e.target.value; C.T = null; C.fitted = false; loadCanvas(false) }
   })
   app.addEventListener('submit', (e) => {
@@ -1036,6 +1085,7 @@
     else if (k === 'o') go('optimize')
     else if (k === 'w') go('where')
     else if (k === 'c') go('canvas')
+    else if (k === 'm') go('board')
     else if (k === 'r') go('runs')
     else if (k === 'p') go('prs')
     else if (k === 'n') go('notes')

@@ -77,6 +77,14 @@ The **Observed workflow** table lists every move, a starting point for designing
 
 <img src="docs/images/canvas.jpg" alt="Bot canvas" width="100%">
 
+## Milestones
+
+Press `m` for the delivery board: each milestone with its due date, progress bar and forecast, and
+under it every task with its stage, promised date, current ETA, what it is stuck on and who acts,
+and the tokens it has cost so far. It reads `<project>/.git/factory/board.json`, a small open format
+kept in this repo, [spec/bot-board](spec/bot-board/README.md); Orca Bot Factory writes it with its
+daily stuck report. Without the file the view says how to get it.
+
 ## Replay one run
 
 Pick a run and play it call by call: each bar is one model call, its height the context it re-read,
@@ -110,6 +118,7 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
 - Codex sessions in `~/.codex/sessions` whose working folder is `~/.orca/bots/<bot>`
 - `<project>/.git/factory/runs.jsonl` of every project a station run names in its prompt (optional:
   without it the Canvas and PR views say so and everything else works)
+- `<project>/.git/factory/board.json` for the Milestones view (optional, `bot-board/1`)
 
 It keeps a cache in `~/.orca/state/bot-metrics/cache.json` so a refresh re-reads only changed files.
 The cache and the panel hold numbers and short keys only (a category, a tool name, a command word,
@@ -122,8 +131,10 @@ a file's base name), never prompt or reply text.
 - `src/summary.ts` builds the tables, the timeline, the savings ideas and a run's replay
 - `src/runlog.ts` reads the run log standard (and older factory lines)
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
-- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `session.get`, `markers.*`); `src/protocol.ts` types them
+- `src/board.ts` builds the Milestones view from `board.json` and the runs' token totals
+- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `board.get`, `session.get`, `markers.*`); `src/protocol.ts` types them
 - `spec/bot-run-log/` is the run log standard: the spec, the JSON Schema, examples and a checker
+- `spec/bot-board/` describes `board.json`, the milestones and tasks file
 - `panel/index.html` is the panel: one file, no network, dark and light themes following Orca
 
 ## Develop
