@@ -88,6 +88,17 @@ the tokens each has cost. It reads `<project>/.git/factory/board.json`, a small 
 kept in this repo, [spec/bot-board](spec/bot-board/README.md); Orca Bot Factory writes it with its
 daily stuck report. Without the file the view says how to get it.
 
+## Artifacts
+
+Press `a` for everything the bots made, in one place: release builds, designs, images and clips, reviews and
+other docs, pages and links. Tabs split it by kind with counts; filters pick a milestone (through the board), a bot
+or a time; search finds titles, issues, PRs and bots; a bar shows the space each kind takes on this Mac. Cards are
+grouped by day, with thumbnails. Click one for a preview (the image or clip, the doc rendered, the page in a
+sandboxed frame) and its details, then Open, Show in Finder, Copy path or Delete. Select mode deletes many at once;
+it always asks first, files go to the macOS Trash (so a mistake can be undone there) and links only leave the list.
+It reads `<project>/.git/factory/artifacts/`, an open format kept in this repo,
+[spec/bot-artifacts](spec/bot-artifacts/README.md); Orca Bot Factory's bots add to it with `artifact.sh add`.
+
 ## Replay one run
 
 Pick a run and play it call by call: each bar is one model call, its height the context it re-read,
@@ -122,6 +133,9 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
 - `<project>/.git/factory/runs.jsonl` of every project a station run names in its prompt (optional:
   without it the Canvas and PR views say so and everything else works)
 - `<project>/.git/factory/board.json` for the Milestones view (optional, `bot-board/1`)
+- `<project>/.git/factory/artifacts/` for the Artifacts view (optional, `bot-artifacts/1`). This is the one place the
+  plugin writes outside its own folder, and only when you delete there: a delete line in `index.jsonl`, and the
+  file moved to the Trash through Finder. Thumbnails are cached in `~/.orca/state/bot-metrics/thumbs/`.
 
 It keeps a cache in `~/.orca/state/bot-metrics/cache.json` so a refresh re-reads only changed files.
 The cache and the panel hold numbers and short keys only (a category, a tool name, a command word,
@@ -135,9 +149,11 @@ a file's base name), never prompt or reply text.
 - `src/runlog.ts` reads the run log standard (and older factory lines)
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
 - `src/board.ts` builds the Milestones view from `board.json` and the runs' token totals
-- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `board.get`, `session.get`, `markers.*`); `src/protocol.ts` types them
+- `src/artifacts.ts` reads the artifact store, makes thumbnails and previews, and deletes to the Trash
+- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `board.get`, `artifacts.*`, `session.get`, `markers.*`); `src/protocol.ts` types them
 - `spec/bot-run-log/` is the run log standard: the spec, the JSON Schema, examples and a checker
 - `spec/bot-board/` describes `board.json`, the milestones and tasks file
+- `spec/bot-artifacts/` describes the artifact store
 - `panel/index.html` is the panel: one file, no network, dark and light themes following Orca
 
 ## Develop

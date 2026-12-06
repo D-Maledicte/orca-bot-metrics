@@ -283,6 +283,101 @@
   #tip.on { opacity: 1; }
   .anim .pn, .anim .kpi { animation: rise 0.28s ease-out both; }
   @keyframes rise { from { opacity: 0.001; transform: translateY(4px); } }
+  /* ---------- Artifacts ---------- */
+  .af-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .af-page.drawn { grid-template-columns: minmax(0, 1fr) 340px; }
+  .af-main { min-width: 0; padding-bottom: 80px; }
+  .af-top { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+  .af-top .sz { font: 12px var(--mono); color: var(--mu); }
+  .af-search { display: flex; align-items: center; gap: 7px; background: var(--pn); border: 1px solid var(--line2); border-radius: 8px; padding: 0 10px; min-width: 200px; flex: 0 1 280px; color: var(--mu); }
+  .af-search input { border: 0; background: none; color: var(--tx); font: inherit; padding: 6px 0; outline: none; width: 100%; }
+  .af-top .btn.on { border-color: var(--blu); color: var(--blu); }
+  .af-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 10px; scrollbar-width: none; }
+  .af-tab { display: flex; align-items: center; gap: 7px; white-space: nowrap; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line2); background: var(--pn); color: var(--tx2); font: inherit; font-size: 12.5px; cursor: pointer; }
+  .af-tab b { font: 600 11px var(--mono); color: var(--mu); }
+  .af-tab i { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+  .af-tab.on { background: color-mix(in srgb, var(--c) 18%, var(--pn)); border-color: var(--c); color: var(--tx); }
+  .af-tab.on b { color: var(--c); }
+  .af-filters { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; font-size: 12px; }
+  .af-filters select { appearance: none; -webkit-appearance: none; padding: 4px 9px; border-radius: 6px; border: 1px dashed var(--line2); background: none; color: var(--tx2); font: inherit; font-size: 12px; cursor: pointer; max-width: 230px; }
+  .af-filters select.set { border-style: solid; border-color: var(--tea); color: var(--tea); }
+  .af-filters .clr { border: 0; background: none; color: var(--mu); cursor: pointer; font: inherit; font-size: 12px; }
+  .af-meter { display: flex; height: 6px; border-radius: 99px; overflow: hidden; background: var(--row); margin: 0 0 6px; }
+  .af-meter i { display: block; height: 100%; }
+  .af-legend { display: flex; gap: 12px; flex-wrap: wrap; font: 11px var(--mono); color: var(--mu); margin-bottom: 4px; }
+  .af-legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 5px; }
+  .af-day { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--mu); margin: 18px 2px 8px; display: flex; gap: 8px; }
+  .af-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .af-card { background: var(--pn); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; position: relative; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; min-width: 0; }
+  .af-card:hover { transform: translateY(-2px); border-color: var(--line2); box-shadow: 0 8px 22px rgba(0,0,0,.28); }
+  .af-card.sel { border-color: var(--blu); box-shadow: 0 0 0 2px rgba(91,140,255,.35); }
+  .af-card.open { border-color: var(--tea); }
+  .af-th { aspect-ratio: 16 / 10; background: var(--pn2); position: relative; overflow: hidden; display: grid; place-items: center; }
+  .af-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .af-ck { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,.7); background: rgba(16,19,28,.55); display: grid; place-items: center; font-size: 13px; color: #fff; z-index: 2; }
+  .sel .af-ck { background: var(--blu); border-color: var(--blu); }
+  .af-kind { position: absolute; top: 8px; right: 8px; font: 600 10px var(--mono); padding: 2px 6px; border-radius: 5px; background: rgba(16,19,28,.75); color: var(--c); text-transform: uppercase; letter-spacing: .04em; z-index: 2; }
+  .af-play { position: absolute; width: 38px; height: 38px; border-radius: 50%; background: rgba(16,19,28,.7); display: grid; place-items: center; color: #fff; font-size: 14px; }
+  .af-miss { position: absolute; bottom: 7px; left: 8px; font: 600 10px var(--mono); color: #fff; background: rgba(239,91,91,.85); padding: 1px 6px; border-radius: 4px; }
+  .af-bd { padding: 9px 11px 10px; }
+  .af-bd .t { font-size: 12.5px; font-weight: 560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .af-bd .m { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mu); margin-top: 3px; white-space: nowrap; overflow: hidden; }
+  .af-bd .m .r { margin-left: auto; font-family: var(--mono); }
+  .af-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; display: inline-block; }
+  .af-paper { width: 74%; height: 84%; margin-top: 12%; background: #f4f1ea; border-radius: 4px 4px 0 0; padding: 10px 11px; color: #2a2a2a; font-size: 6.5px; line-height: 1.5; box-shadow: 0 6px 18px rgba(0,0,0,.35); overflow: hidden; }
+  .af-paper h4 { margin: 0 0 4px; font-size: 9px; }
+  .af-paper .ln { height: 3px; background: #d9d4c8; border-radius: 2px; margin: 4px 0; }
+  .af-win { width: 84%; height: 78%; border-radius: 6px; background: #fff; overflow: hidden; box-shadow: 0 6px 18px rgba(0,0,0,.35); color: #333; font-size: 8px; }
+  .af-win .tb { height: 11px; background: #e6e8ee; display: flex; gap: 3px; align-items: center; padding-left: 5px; }
+  .af-win .tb i { width: 4px; height: 4px; border-radius: 50%; background: #c3c7d1; }
+  .af-win .pg { padding: 8px 9px; font-weight: 600; }
+  .af-box { width: 64px; height: 64px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; background: linear-gradient(145deg, #2d3654, #1c2236); border: 1px solid var(--line2); box-shadow: 0 6px 18px rgba(0,0,0,.35); }
+  .af-ver { white-space: nowrap; position: absolute; bottom: 9px; left: 50%; transform: translateX(-50%); font: 600 10.5px var(--mono); color: var(--grn); background: rgba(74,222,128,.12); padding: 1px 7px; border-radius: 99px; }
+  .af-lnk { text-align: center; }
+  .af-lnk .fav { width: 40px; height: 40px; margin: 0 auto 6px; border-radius: 10px; display: grid; place-items: center; font: 700 15px var(--sans); color: #fff; }
+  .af-lnk .host { font: 11px var(--mono); color: var(--tx2); }
+  .af-ico { font-size: 30px; opacity: .8; }
+  .af-selbar { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #0d1018; color: #d6dae4; border: 1px solid var(--line2); border-radius: 12px; padding: 8px 8px 8px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.5); font-size: 13px; z-index: 30; white-space: nowrap; }
+  .af-selbar b { font-family: var(--mono); }
+  .btn.af-del { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+  .btn.af-del:disabled { opacity: .45; cursor: default; }
+  .af-drawer { border-left: 1px solid var(--line); background: var(--rail); padding: 14px 16px; margin: -14px -16px -14px 16px; position: sticky; top: -14px; align-self: start; max-height: calc(100vh - 90px); overflow: auto; }
+  .af-drawer .x { float: right; border: 0; background: none; color: var(--mu); font-size: 16px; cursor: pointer; }
+  .af-ph { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--pn2); min-height: 120px; display: grid; place-items: center; }
+  .af-ph img, .af-ph video { width: 100%; display: block; max-height: 420px; object-fit: contain; background: #0b0d13; }
+  .af-ph iframe { width: 100%; height: 360px; border: 0; background: #fff; display: block; }
+  .af-md { background: #f4f1ea; color: #222; padding: 14px 16px; font-size: 12px; line-height: 1.55; max-height: 420px; overflow: auto; width: 100%; place-self: stretch; }
+  .af-md h1, .af-md h2 { font-size: 15px; margin: 8px 0 6px; } .af-md h3, .af-md h4 { font-size: 12.5px; margin: 10px 0 4px; }
+  .af-md p, .af-md li { color: #333; margin: 0 0 6px; } .af-md ul, .af-md ol { padding-left: 18px; margin: 0 0 6px; }
+  .af-md code { background: rgba(0,0,0,.07); padding: 0 3px; border-radius: 3px; font-family: var(--mono); font-size: 11px; }
+  .af-md pre { background: rgba(0,0,0,.07); padding: 8px; border-radius: 6px; overflow: auto; font-size: 11px; }
+  .af-md pre code { background: none; padding: 0; }
+  .af-md table { border-collapse: collapse; font-size: 11px; margin: 4px 0 8px; } .af-md td, .af-md th { border: 1px solid #d9d4c8; padding: 2px 6px; }
+  .af-drawer h2.tt { font-size: 15px; margin: 14px 0 4px; overflow-wrap: anywhere; }
+  .af-tagk { display: inline-block; font: 600 10px var(--mono); padding: 2px 6px; border-radius: 5px; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+  .af-kv { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 5px 10px; font-size: 12px; margin: 10px 0 14px; }
+  .af-kv > span:nth-child(odd) { color: var(--mu); }
+  .af-kv .mono { overflow-wrap: anywhere; font-size: 11px; }
+  .af-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .af-acts .btn { text-align: center; }
+  .af-acts .btn:disabled { opacity: .45; cursor: default; }
+  .af-acts .wide { grid-column: span 2; }
+  .af-acts .danger { color: var(--red); border-color: rgba(239,91,91,.4); }
+  .af-modal { position: fixed; inset: 0; background: rgba(5,7,12,.6); display: grid; place-items: center; z-index: 40; }
+  .af-modal .bx { background: var(--pn); border: 1px solid var(--line2); border-radius: 12px; padding: 18px 20px; width: min(380px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .af-modal h3 { margin: 0 0 8px; font-size: 15px; } .af-modal p { margin: 0 0 14px; color: var(--tx2); font-size: 12.5px; }
+  .af-modal .row { display: flex; justify-content: flex-end; gap: 8px; }
+  .af-toast { position: fixed; left: 50%; bottom: 44px; transform: translateX(-50%); background: #0d1018; color: #d6dae4; border: 1px solid var(--line2); border-radius: 10px; padding: 8px 14px; font-size: 12.5px; z-index: 35; }
+  @media (max-width: 760px) {
+    .af-page.drawn { grid-template-columns: minmax(0, 1fr); }
+    .af-drawer { position: fixed; inset: 0; margin: 0; max-height: none; align-self: stretch; z-index: 25; border: 0; }
+    .af-search { flex: 1 1 100%; order: 5; min-width: 0; }
+    .af-bd .m .r { display: none; }
+    .af-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 9px; }
+    .af-filters select { max-width: 140px; text-overflow: ellipsis; }
+    .af-selbar { gap: 7px; font-size: 12px; padding: 7px 7px 7px 11px; }
+    .af-selbar .all { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -291,7 +386,7 @@
 <script>
 (() => {
   'use strict'
-  // Bot Metrics. Talks only to this plugin's worker: metrics.get, canvas.get, session.get, markers.*.
+  // Bot Metrics. Talks only to this plugin's worker: metrics.get, canvas.get, board.get, artifacts.*, session.get, markers.*.
 
   const CAT = {
     'Startup context': '#5b8cff', 'Shell output': '#f08a4b', 'Harness lists': '#3dd6c6', 'Own earlier output': '#f2c94c',
@@ -324,9 +419,10 @@
     fit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
     optimize: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg>',
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',
+    files: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3.5 7.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9.5A1.5 1.5 0 0 0 19 8h-7l-2-2.5H5A1.5 1.5 0 0 0 3.5 7z"/><path d="M8 13.5h8"/></svg>',
     minus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg>'
   }
-  const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['board', 'Milestones'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
+  const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['board', 'Milestones'], ['files', 'Artifacts'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
 
   const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
   const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false }
@@ -419,6 +515,228 @@
     B.loading = false
     if (S.view === 'board') render()
   }
+  // ---------- Artifacts ----------
+  const AK = { build: ['Builds', 'var(--grn)'], design: ['Designs', 'var(--pnk)'], media: ['Images & video', 'var(--blu)'], doc: ['Docs', 'var(--yel)'], page: ['Pages', 'var(--tea)'], link: ['Links', 'var(--vio)'] }
+  const A = { data: null, loading: false, project: '', kind: '', q: '', ms: '', bot: '', when: '', sort: 'new', sel: null, open: '', prev: {}, thumbs: {}, tbusy: false, confirm: false, busy: false, toast: '' }
+  async function loadArtifacts(refresh) {
+    A.loading = true; render()
+    try {
+      A.data = await call('artifacts.get', { project: A.project, refresh: !!refresh }, 180000)
+      A.project = A.data.project
+      if (A.open && !A.data.items.some((x) => x.id === A.open)) A.open = ''
+    } catch (e) {
+      S.err = errText(e)
+    }
+    A.loading = false
+    if (S.view === 'files') render()
+  }
+  async function afPreview(id) {
+    if (A.prev[id]) return
+    A.prev[id] = { kind: 'loading' }
+    try { A.prev[id] = await call('artifacts.preview', { project: A.project, id }, 60000) } catch { A.prev[id] = { kind: 'none' } }
+    if (S.view === 'files' && A.open === id) render()
+  }
+  // Thumbnails: 12 at a time for the cards in view, newest first, so the list shows at once.
+  async function afThumbs() {
+    if (A.tbusy || S.view !== 'files' || !A.data) return
+    const want = afVisible().filter((a) => a.thumb === true && !(a.id in A.thumbs)).slice(0, 12).map((a) => a.id)
+    if (!want.length) return
+    A.tbusy = true
+    try {
+      const got = await call('artifacts.thumbs', { project: A.project, ids: want }, 120000)
+      for (const id of want) A.thumbs[id] = got[id] || null
+    } catch {
+      for (const id of want) A.thumbs[id] = null
+    }
+    A.tbusy = false
+    if (S.view === 'files') { render(); setTimeout(afThumbs, 0) }
+  }
+  function afToast(t) { A.toast = t; render(); setTimeout(() => { if (A.toast === t) { A.toast = ''; if (S.view === 'files') render() } }, 2600) }
+  const afSize = (b) => !b ? '' : b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + ' MB' : (b / 1073741824).toFixed(2) + ' GB'
+  function afAgo(t) {
+    const ms = Date.now() - Date.parse(t)
+    if (!(ms >= 0)) return ''
+    const m = Math.round(ms / 60000)
+    if (m < 60) return m <= 1 ? 'just now' : m + ' min ago'
+    const h = Math.round(m / 60)
+    if (h < 24) return h + ' h ago'
+    const d = Math.round(h / 24)
+    return d === 1 ? 'yesterday' : d < 14 ? d + ' d ago' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
+  }
+  const afBotC = (b) => { let h = 0; for (const c of b || '') h = (h * 31 + c.charCodeAt(0)) >>> 0; return b === 'owner' ? 'var(--mu)' : BOTC[h % BOTC.length] }
+  const afRef = (a) => a.pr ? 'PR #' + a.pr : a.issue ? '#' + a.issue : ''
+  const afHost = (u) => { try { return new URL(u).host.replace(/^www\./, '') } catch { return 'link' } }
+  const afExt = (a) => ((a.path || '').split('.').pop() || '').toLowerCase()
+  function afVisible() {
+    const v = A.data
+    if (!v) return []
+    const q = A.q.trim().toLowerCase()
+    const since = A.when === 'today' ? 1 : A.when === 'week' ? 7 : A.when === 'month' ? 30 : 0
+    let list = v.items.filter((a) => (!A.kind || a.kind === A.kind) && (!A.ms || (a.milestone || '(no milestone)') === A.ms) && (!A.bot || a.bot === A.bot)
+      && (!since || Date.now() - Date.parse(a.time) < since * 864e5)
+      && (!q || [a.title, a.bot, a.station, a.note, a.milestone, a.issue && '#' + a.issue, a.issue && 'issue ' + a.issue, a.pr && 'pr #' + a.pr, a.pr && 'pr ' + a.pr, a.url].some((s) => s && String(s).toLowerCase().includes(q))))
+    if (A.sort === 'big') list = [...list].sort((x, y) => (y.size || 0) - (x.size || 0))
+    return list
+  }
+  function afThumb(a) {
+    const th = A.thumbs[a.id]
+    if (th) return `<img src="${esc(th)}" alt="">`
+    if (a.thumb && th === undefined) return `<div class="af-ico" style="opacity:.3">◌</div>`
+    const mime = a.mime || ''
+    if (mime.startsWith('video/')) return `<div class="af-play">▶</div>`
+    if (a.kind === 'build') { const ver = (/\d+\.\d+(\.\d+)?/.exec(a.title) || [''])[0]; return `<div class="af-box">📦</div><span class="af-ver">${ver ? 'v' + esc(ver) + ' · ' : ''}.${esc(afExt(a) || 'file')}</span>` }
+    if (a.url) { const h = afHost(a.url); return `<div class="af-lnk"><div class="fav" style="background:${h.includes('claude.ai') ? '#c96442' : h.includes('github') ? '#4b5563' : h.includes('itch') ? '#fa5c5c' : afBotC(h)}">${esc(h[0] ? h[0].toUpperCase() : '↗')}</div><div class="host">${esc(h)}</div></div>` }
+    if (a.kind === 'page' || mime === 'text/html') return `<div class="af-win"><div class="tb"><i></i><i></i><i></i></div><div class="pg">${esc(a.title)}</div></div>`
+    if (mime.startsWith('text/') || a.kind === 'doc') return `<div class="af-paper"><h4>${esc(a.title)}</h4><div class="ln" style="width:86%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:78%"></div><div class="ln" style="width:52%"></div><div class="ln" style="width:66%"></div></div>`
+    return `<div class="af-ico">🗂</div>`
+  }
+  function afCard(a) {
+    const sel = A.sel && A.sel.has(a.id), col = AK[a.kind][1], video = (a.mime || '').startsWith('video/')
+    const badge = a.kind === 'media' ? (video ? 'video' : 'image') : a.kind
+    return `<div class="af-card ${sel ? 'sel' : ''} ${A.open === a.id ? 'open' : ''}" data-act="afcard" data-id="${esc(a.id)}"><div class="af-th">${afThumb(a)}${A.sel ? `<span class="af-ck">${sel ? '✓' : ''}</span>` : ''}<span class="af-kind" style="--c:${col}">${badge}</span>${a.missing ? '<span class="af-miss">file missing</span>' : ''}</div>
+      <div class="af-bd"><div class="t" title="${esc(a.title)}">${esc(a.title)}</div><div class="m"><i class="af-dot" style="background:${afBotC(a.bot)}"></i>${esc(a.bot)}${afRef(a) ? ' · ' + esc(afRef(a)) : ''}<span class="r">${a.url ? 'link' : afSize(a.size)}</span></div><div class="m">${esc(afAgo(a.time))}</div></div></div>`
+  }
+  function afMd(src) {
+    const inl = (s) => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/\[([^\]]+)\]\([^)]*\)/g, '<u>$1</u>')
+    const out = [], lines = src.split('\n')
+    let list = '', para = []
+    const flush = () => { if (para.length) { out.push('<p>' + para.map(inl).join(' ') + '</p>'); para = [] } if (list) { out.push(`</${list}>`); list = '' } }
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i]
+      if (/^```/.test(l)) { flush(); const code = []; while (++i < lines.length && !/^```/.test(lines[i])) code.push(lines[i]); out.push('<pre><code>' + esc(code.join('\n')) + '</code></pre>'); continue }
+      let m
+      if ((m = /^(#{1,4})\s+(.*)/.exec(l))) { flush(); out.push(`<h${m[1].length}>${inl(m[2])}</h${m[1].length}>`); continue }
+      if ((m = /^\s*([-*]|\d+\.)\s+(.*)/.exec(l))) { if (para.length) { out.push('<p>' + para.map(inl).join(' ') + '</p>'); para = [] } const t = /\d/.test(m[1]) ? 'ol' : 'ul'; if (list !== t) { if (list) out.push(`</${list}>`); out.push(`<${t}>`); list = t } out.push('<li>' + inl(m[2]) + '</li>'); continue }
+      if (/^\|.*\|\s*$/.test(l)) { flush(); const rows = [l]; while (i + 1 < lines.length && /^\|.*\|\s*$/.test(lines[i + 1])) rows.push(lines[++i]); out.push('<table>' + rows.filter((r) => !/^\|[\s:|-]+\|\s*$/.test(r)).map((r) => '<tr>' + r.trim().slice(1, -1).split('|').map((c) => '<td>' + inl(c.trim()) + '</td>').join('') + '</tr>').join('') + '</table>'); continue }
+      if (!l.trim()) { flush(); continue }
+      if (list) { out.push(`</${list}>`); list = '' }
+      para.push(l)
+    }
+    flush()
+    return out.join('')
+  }
+  function afDrawer(a) {
+    const p = A.prev[a.id]
+    let ph
+    if (a.url) ph = `<div class="af-lnk" style="padding:26px 0">${afThumb(a)}</div>`
+    else if (a.missing) ph = `<div class="mu" style="padding:30px 12px;text-align:center">The file is no longer in the store.<br>Delete clears it from the list.</div>`
+    else if (!p || p.kind === 'loading') ph = `<div class="mu" style="padding:30px">Loading preview…</div>`
+    else if (p.kind === 'image') ph = `<img src="${esc(p.data)}" alt="">`
+    else if (p.kind === 'video') ph = `<video src="${esc(p.data)}" controls playsinline></video>`
+    else if (p.kind === 'md') ph = `<div class="af-md">${(a.mime === 'text/plain' ? '<pre>' + esc(p.text) + '</pre>' : afMd(p.text))}</div>`
+    else if (p.kind === 'html') ph = `<iframe sandbox="" srcdoc="${esc(p.text)}" title="Page preview"></iframe>`
+    else ph = `<div style="padding:22px 0;text-align:center">${afThumb(a)}<div class="mu" style="margin-top:8px;font-size:12px">No preview for this file. Open it or show it in Finder.</div></div>`
+    const repo = A.data.repo
+    const link = (kind, n) => repo ? `<a href="https://github.com/${esc(repo)}/${kind}/${n}" target="_blank">${kind === 'pull' ? 'PR #' : 'issue #'}${n}</a>` : (kind === 'pull' ? 'PR #' : 'issue #') + n
+    const forWhat = [a.pr ? link('pull', a.pr) : '', a.issue ? link('issues', a.issue) : ''].filter(Boolean).join(' · ') || '—'
+    const added = new Date(a.time)
+    return `<aside class="af-drawer"><button class="x" data-act="afclose" title="Close (Esc)">✕</button>
+      <div class="af-ph" style="clear:both">${ph}</div>
+      <h2 class="tt">${esc(a.title)}</h2>
+      <span class="af-tagk" style="--c:${AK[a.kind][1]}">${a.kind}${afExt(a) ? ' · ' + esc(afExt(a)) : ''}</span>
+      <div class="af-kv"><span>Made by</span><span><i class="af-dot" style="background:${afBotC(a.bot)}"></i> ${esc(a.bot)}${a.station && a.station !== a.bot && a.station !== 'owner' ? ' · ' + esc(a.station) : ''}</span>
+        <span>For</span><span>${forWhat}</span>
+        <span>Milestone</span><span>${a.milestone ? esc(a.milestone) : '<span class="mu">none</span>'}</span>
+        <span>Added</span><span>${isNaN(added) ? '' : esc(added.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))}</span>
+        ${a.url ? `<span>Link</span><span class="mono">${esc(a.url)}</span>` : `<span>Size</span><span class="mono">${afSize(a.size) || '—'}</span><span>File</span><span class="mono">${esc(a.path || '')}</span>`}
+        ${a.note ? `<span>Note</span><span>${esc(a.note)}</span>` : ''}</div>
+      <div class="af-acts"><button class="btn wide" data-act="afgo" ${a.missing ? 'disabled' : ''}>${a.url ? 'Open link' : 'Open'}</button>
+        ${a.url ? `<button class="btn wide" data-act="afcopy">Copy link</button>` : `<button class="btn" data-act="afreveal" ${a.missing ? 'disabled' : ''}>Show in Finder</button><button class="btn" data-act="afcopy" ${a.file ? '' : 'disabled'}>Copy path</button>`}
+        <button class="btn wide danger" data-act="afdel1">Delete</button></div></aside>`
+  }
+  function filesView() {
+    const v = A.data
+    if (!v) {
+      if (!A.loading) setTimeout(() => loadArtifacts(false), 0)
+      return `<div class="pn"><div class="bd"><div class="mu">Reading the artifact store…</div><div class="skel"></div></div></div>`
+    }
+    const pick = v.projects.length > 1 ? `<select data-act="afproject">${v.projects.map((p) => `<option ${p === v.project ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''
+    if (v.missing) return panel('Artifacts' + (v.project ? ' · ' + esc(v.project) : ''), 'var(--tea)', pick + empty('Nothing in the artifact store yet',
+      `<p>Bots add what they make with <code>factory/bin/artifact.sh add &lt;file|url&gt;</code>: release builds, designs, images, reviews, pages and links. The store is <code>.git/factory/artifacts/</code> (the <code>bot-artifacts/1</code> file); Bot Metrics shows it here.</p>`))
+    const list = afVisible()
+    const open = A.open && v.items.find((x) => x.id === A.open)
+    const mss = [...new Set(v.items.map((a) => a.milestone || '(no milestone)'))].sort()
+    const bots = [...new Set(v.items.map((a) => a.bot))].sort()
+    const sel = (act, val, opts, label) => `<select data-act="${act}" class="${val ? 'set' : ''}"><option value="">${label}</option>${opts.map(([k, l]) => `<option value="${esc(k)}" ${k === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
+    const groups = []
+    if (A.sort === 'big') groups.push(['Largest first', list])
+    else for (const a of list) { const g = groups[groups.length - 1]; if (g && g[0] === a.day) g[1].push(a); else groups.push([a.day, [a]]) }
+    const selSize = A.sel ? v.items.filter((a) => A.sel.has(a.id)).reduce((s, a) => s + (a.path && !a.missing ? a.size : 0), 0) : 0
+    const bytes = Object.entries(v.bytes).filter(([, b]) => b > 0)
+    const main = `<div class="af-main">
+      <div class="af-top"><span class="sz">${v.total} item${v.total === 1 ? '' : 's'} · ${afSize(v.totalBytes) || '0 B'} on this Mac</span>${pick}<span class="sp" style="flex:1"></span>
+        <label class="af-search">⌕<input id="afq" type="search" placeholder="Search titles, issues, bots…" value="${esc(A.q)}"></label>
+        <button class="btn ${A.sel ? 'on' : ''}" data-act="afselect">${A.sel ? '✓ Selecting' : 'Select'}</button></div>
+      <div class="af-tabs"><button class="af-tab ${A.kind ? '' : 'on'}" style="--c:var(--tx2)" data-act="afkind" data-k="">All <b>${v.total}</b></button>${Object.entries(AK).map(([k, [l, c]]) => `<button class="af-tab ${A.kind === k ? 'on' : ''}" style="--c:${c}" data-act="afkind" data-k="${k}"><i></i>${l} <b>${v.counts[k] || 0}</b></button>`).join('')}</div>
+      <div class="af-filters">${sel('afms', A.ms, mss.map((m) => [m, m]), 'Milestone ▾')}${sel('afbot', A.bot, bots.map((b) => [b, b]), 'Bot ▾')}${sel('afwhen', A.when, [['today', 'Today'], ['week', 'Last 7 days'], ['month', 'Last 30 days']], 'Any time ▾')}
+        ${A.ms || A.bot || A.when || A.q ? '<button class="clr" data-act="afclear">Clear filters</button>' : ''}<span class="sp" style="flex:1"></span>${sel('afsort', A.sort === 'big' ? 'big' : '', [['big', 'Largest first']], 'Newest first ▾')}</div>
+      ${v.totalBytes ? `<div class="af-meter" data-tip="Space used on this Mac, by kind">${bytes.map(([k, b]) => `<i style="width:${(b / v.totalBytes) * 100}%;background:${AK[k][1]}" data-tip="${AK[k][0]}: ${afSize(b)}"></i>`).join('')}</div>
+        <div class="af-legend">${bytes.map(([k, b]) => `<span><i style="background:${AK[k][1]}"></i>${AK[k][0]} ${afSize(b)}</span>`).join('')}</div>` : ''}
+      ${list.length ? groups.map(([d, l]) => `<div class="af-day"><span>${esc(d)}</span><span class="mono">${l.length}</span></div><div class="af-grid">${l.map(afCard).join('')}</div>`).join('') : `<div class="mu" style="padding:30px 4px">Nothing matches. <button class="btn" data-act="afclear">Clear filters</button></div>`}
+    </div>`
+    const bar = A.sel ? `<div class="af-selbar"><span><b>${A.sel.size}</b> selected${selSize ? ` · <span class="mono">${afSize(selSize)}</span>` : ''}</span><button class="btn all" data-act="afall">Select all in view</button><button class="btn" data-act="afselect">Cancel</button><button class="btn af-del" data-act="afdel" ${A.sel.size ? '' : 'disabled'}>Delete ${A.sel.size || ''}</button></div>` : ''
+    const ids = A.confirm || []
+    const cItems = ids.length ? v.items.filter((a) => ids.includes(a.id)) : []
+    const cFiles = cItems.filter((a) => a.path && !a.missing), cSize = cFiles.reduce((s, a) => s + a.size, 0)
+    const modal = ids.length ? `<div class="af-modal" data-act="afcancel"><div class="bx" data-act="afstop"><h3>Delete ${ids.length} item${ids.length === 1 ? '' : 's'}?</h3>
+      <p>${cFiles.length ? `${cFiles.length} file${cFiles.length === 1 ? '' : 's'} (${afSize(cSize)}) move${cFiles.length === 1 ? 's' : ''} to the Trash, so you can still get ${cFiles.length === 1 ? 'it' : 'them'} back there.` : ''}${cItems.length > cFiles.length ? ` ${cItems.length - cFiles.length} link${cItems.length - cFiles.length === 1 ? '' : 's'} or missing file${cItems.length - cFiles.length === 1 ? '' : 's'} only leave${cItems.length - cFiles.length === 1 ? 's' : ''} the list.` : ''}</p>
+      <div class="row"><button class="btn" data-act="afcancel">Cancel</button><button class="btn af-del" data-act="afconfirm" ${A.busy ? 'disabled' : ''}>${A.busy ? 'Deleting…' : 'Delete ' + ids.length}</button></div></div></div>` : ''
+    if (open && !open.url) afPreview(open.id)
+    setTimeout(afThumbs, 0)
+    return `<div class="af-page ${open ? 'drawn' : ''}">${main}${open ? afDrawer(open) : ''}</div>${bar}${modal}${A.toast ? `<div class="af-toast">${esc(A.toast)}</div>` : ''}`
+  }
+  async function afCopy(text) {
+    try { await navigator.clipboard.writeText(text); afToast('Copied') } catch {
+      const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select()
+      let ok = false; try { ok = document.execCommand('copy') } catch {} t.remove(); afToast(ok ? 'Copied' : text)
+    }
+  }
+  async function afDelete() {
+    const ids = A.confirm || []
+    if (!ids.length || A.busy) return
+    A.busy = true; render()
+    try {
+      const r = await call('artifacts.delete', { project: A.project, ids }, 120000)
+      A.confirm = false
+      if (A.sel) A.sel = new Set()
+      if (ids.includes(A.open)) A.open = ''
+      A.busy = false
+      await loadArtifacts(false)
+      afToast(`Deleted ${r.deleted}${r.bytes ? ' · ' + afSize(r.bytes) + ' to the Trash' : ''}${r.failed.length ? ` · ${r.failed.length} could not be deleted` : ''}`)
+    } catch (e) {
+      A.busy = false; A.confirm = false; S.err = errText(e); render()
+    }
+  }
+  function afClick(a, el, e) {
+    if (a === 'afcard') {
+      const id = el.dataset.id
+      if (A.sel) { A.sel.has(id) ? A.sel.delete(id) : A.sel.add(id) } else A.open = A.open === id ? '' : id
+      render(); return true
+    }
+    if (a === 'afkind') { A.kind = el.dataset.k; render(); return true }
+    if (a === 'afselect') { A.sel = A.sel ? null : new Set(); render(); return true }
+    if (a === 'afall') { for (const x of afVisible()) A.sel.add(x.id); render(); return true }
+    if (a === 'afclear') { A.ms = A.bot = A.when = A.q = ''; render(); return true }
+    if (a === 'afclose') { A.open = ''; render(); return true }
+    if (a === 'afdel') { if (A.sel && A.sel.size) { A.confirm = [...A.sel]; render() } return true }
+    if (a === 'afdel1') { A.confirm = [A.open]; render(); return true }
+    if (a === 'afcancel') { if (!A.busy) { A.confirm = false; render() } return true }
+    if (a === 'afstop') { e.stopPropagation(); return true }
+    if (a === 'afconfirm') { e.stopPropagation(); afDelete(); return true }
+    const it = A.data && A.data.items.find((x) => x.id === A.open)
+    if (a === 'afgo' && it) { call('artifacts.open', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
+    if (a === 'afreveal' && it) { call('artifacts.reveal', { project: A.project, id: it.id }, 20000).catch((x) => { S.err = errText(x); render() }); return true }
+    if (a === 'afcopy' && it) { afCopy(it.url || it.file || it.path); return true }
+    return false
+  }
+  function afChange(a, el) {
+    if (a === 'afproject') { A.project = el.value; A.open = ''; A.sel = null; A.prev = {}; A.thumbs = {}; A.data = null; loadArtifacts(false); return true }
+    if (a === 'afms') { A.ms = el.value; render(); return true }
+    if (a === 'afbot') { A.bot = el.value; render(); return true }
+    if (a === 'afwhen') { A.when = el.value; render(); return true }
+    if (a === 'afsort') { A.sort = el.value === 'big' ? 'big' : 'new'; render(); return true }
+    return false
+  }
   async function openSession(id) {
     stopReplay()
     cstop()
@@ -443,8 +761,8 @@
   function shell() {
     const chips = Object.entries(S.filter).filter(([, v]) => v).map(([k, v]) =>
       `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
-    const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.loading
-    const period = S.view === 'board' ? '' : S.view === 'canvas'
+    const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.view === 'files' ? A.loading : S.loading
+    const period = S.view === 'board' || S.view === 'files' ? '' : S.view === 'canvas'
       ? `<div class="seg">${[[6, '6H'], [24, '24H'], [72, '3D'], [168, '7D']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
       : `<div class="seg">${[[1, '24 Hours'], [7, '7 Days'], [14, '14 Days']].map(([d, l]) => `<button data-act="days" data-d="${d}" class="${S.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>`
     return `<nav class="rail"><div class="logo">${ICON.logo}</div>${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}" data-tip="${l}">${ICON[k]}</button>`).join('')}</nav>
@@ -454,13 +772,14 @@
         <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body()}</div>
         <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
-          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>m</kbd>milestones</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
+          <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>m</kbd>milestones</span><span><kbd>a</kbd>artifacts</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
       </div>`
   }
   function body() {
     const d = S.data
     if (S.view === 'canvas') return canvasView()
     if (S.view === 'board') return boardView()
+    if (S.view === 'files') return filesView()
     if (!d) {
       if (S.err) return '<button class="btn" data-act="refresh">Try again</button>'
       return `<div class="pn"><div class="bd"><div class="mu">Reading the bots' transcripts… the first scan takes a few seconds.</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
@@ -1108,6 +1427,7 @@
     S.anim = false
     const nsc = document.getElementById('scroll')
     if (nsc) nsc.scrollTop = y
+    if (focus === 'afq') { const el = document.getElementById('afq'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) } }
     if (focus === 'note') { const el = document.getElementById('note'); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) } }
     if (S.view === 'canvas') paintCanvas()
   }
@@ -1130,7 +1450,8 @@
     if (a === 'view') { go(el.dataset.v); return }
     if (a === 'days') { S.days = Number(el.dataset.d); load(false); return }
     if (a === 'hours') { C.hours = Number(el.dataset.h); C.T = null; cstop(); loadCanvas(false); return }
-    if (a === 'refresh') { S.view === 'canvas' ? loadCanvas(true) : S.view === 'board' ? loadBoard(true) : load(true); return }
+    if (a === 'refresh') { S.view === 'canvas' ? loadCanvas(true) : S.view === 'board' ? loadBoard(true) : S.view === 'files' ? loadArtifacts(true) : load(true); return }
+    if (a.startsWith('af') && afClick(a, el, e)) return
     if (a === 'bopen') { B.open = el.dataset.m || ''; render(); app.scrollTop = 0; window.scrollTo(0, 0); return }
     if (a === 'toggle') { S.open[el.dataset.c] = !S.open[el.dataset.c]; S.view === 'where' || S.view === 'usage' ? render() : go('where'); return }
     if (a === 'gocat') { S.open[el.dataset.c] = true; S.view === 'where' ? render() : go('where'); return }
@@ -1147,6 +1468,7 @@
     if (a === 'unmark') call('markers.remove', { day: el.dataset.day, label: el.dataset.label }, 10000).then(() => load(false))
   })
   app.addEventListener('change', (e) => {
+    if ((e.target.dataset.act || '').startsWith('af') && afChange(e.target.dataset.act, e.target)) return
     if (e.target.dataset.act === 'bproject') { B.project = e.target.value; loadBoard(false); return }
     if (e.target.dataset.act === 'project') { C.project = e.target.value; C.T = null; C.fitted = false; loadCanvas(false) }
   })
@@ -1157,7 +1479,7 @@
     S.note = ''
     call('markers.add', { label }, 10000).then(() => load(false))
   })
-  app.addEventListener('input', (e) => { if (e.target.id === 'note') S.note = e.target.value })
+  app.addEventListener('input', (e) => { if (e.target.id === 'note') S.note = e.target.value; if (e.target.id === 'afq') { A.q = e.target.value; render() } })
 
   // Canvas pan, zoom and the time scrubber.
   const drag = { on: false, moved: false, x: 0, y: 0, scrub: false }
@@ -1216,11 +1538,13 @@
     else if (k === 'w') go('where')
     else if (k === 'c') go('canvas')
     else if (k === 'm') go('board')
+    else if (k === 'a') go('files')
     else if (k === 'r') go('runs')
     else if (k === 'p') go('prs')
     else if (k === 'n') go('notes')
-    else if (k === 'R') S.view === 'canvas' ? loadCanvas(true) : load(true)
+    else if (k === 'R') S.view === 'canvas' ? loadCanvas(true) : S.view === 'files' ? loadArtifacts(true) : load(true)
     else if (k === ' ' && S.view === 'canvas') { e.preventDefault(); cplay() }
+    else if (k === 'Escape' && S.view === 'files' && (A.confirm || A.open || A.sel)) { if (A.confirm) { if (!A.busy) A.confirm = false } else if (A.open) A.open = ''; else A.sel = null; render() }
     else if (k === 'Escape' && S.sess) { stopReplay(); S.sess = null; render() }
   })
 

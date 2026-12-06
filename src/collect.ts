@@ -40,7 +40,7 @@ export type { Run }
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
 const CACHE_VERSION = 5
-const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
+export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 const CACHE_FILE = path.join(STATE_DIR, 'cache.json')
 const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big Head' }
 

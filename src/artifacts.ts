@@ -1,0 +1,239 @@
+// The artifact store: what a project's bots made (builds, designs, images, docs, pages, links), read from
+// <repo>/.git/factory/artifacts/index.jsonl (the bot-artifacts/1 file, spec/bot-artifacts/). The file is append-only:
+// `add` lines, and `delete` lines this plugin writes when the owner deletes. Files live in artifacts/files/; the worker
+// refuses to touch anything outside that folder.
+import { execFileSync } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import type { BoardFile } from './board'
+
+export const ARTIFACTS_SCHEMA = 'bot-artifacts/1'
+export const KINDS = ['build', 'design', 'media', 'doc', 'page', 'link'] as const
+export type Kind = (typeof KINDS)[number]
+export type Artifact = {
+  id: string; time: string; kind: Kind; title: string; bot: string; station: string
+  issue?: number; pr?: number; path?: string; url?: string; size: number; mime?: string; note?: string
+  missing: boolean
+}
+export type ArtifactView = Artifact & { milestone: string | null; day: string; thumb?: string | true | null; file?: string | null }
+export type ArtifactsView = {
+  project: string; projects: string[]; missing: boolean
+  /** owner/name on GitHub, from the board's links, for issue and PR links; null without a board. */
+  repo: string | null
+  items: ArtifactView[]
+  counts: Record<Kind, number>; bytes: Record<Kind, number>
+  total: number; totalBytes: number
+}
+export type Preview = { kind: 'image' | 'video' | 'md' | 'html' | 'none'; data?: string; text?: string }
+
+const THUMB_MAX = 200 * 1024
+const TEXT_MAX = 400 * 1024
+const IMAGE_MAX = 8 * 1024 * 1024
+const VIDEO_MAX = 25 * 1024 * 1024
+
+export const storeDir = (projectPath: string) => path.join(projectPath, '.git', 'factory', 'artifacts')
+const indexFile = (projectPath: string) => path.join(storeDir(projectPath), 'index.jsonl')
+
+/** The file types artifact.sh writes; any other value in the index is dropped (it ends up in data: URLs). */
+const MIMES = new Set(['application/octet-stream', 'image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/svg+xml', 'video/mp4', 'video/quicktime',
+  'video/webm', 'text/markdown', 'text/plain', 'application/pdf', 'text/html'])
+/** Types safe to hand to `open` (their app shows them; nothing runs). Everything else is only shown in Finder. */
+const OPENABLE = new Set([...MIMES].filter((m) => m !== 'application/octet-stream'))
+
+/** The file of an artifact, or null when it has none, its path leaves the store's files/ folder (symlinks
+ * resolved), or it is a symlink itself. A file that does not exist yet is checked through its folder. */
+export function fileOf(projectPath: string, a: Pick<Artifact, 'path'>): string | null {
+  if (!a.path) return null
+  let files: string
+  try {
+    files = fs.realpathSync(path.join(storeDir(projectPath), 'files')) + path.sep
+  } catch {
+    return null
+  }
+  const p = path.resolve(storeDir(projectPath), a.path)
+  try {
+    if (fs.lstatSync(p).isSymbolicLink()) return null
+  } catch {
+    /* missing: check the folder below */
+  }
+  let real: string
+  try {
+    real = fs.realpathSync(p)
+  } catch {
+    try {
+      real = path.join(fs.realpathSync(path.dirname(p)), path.basename(p))
+    } catch {
+      real = path.resolve(files, path.relative(path.join(storeDir(projectPath), 'files'), p))
+    }
+  }
+  return real.startsWith(files) ? real : null
+}
+
+/** Whether Open may launch it: an http(s) link, or a stored file of a known, non-executable type. */
+export function openable(a: Artifact): boolean {
+  if (a.url) return /^https?:\/\//i.test(a.url)
+  return !!a.mime && OPENABLE.has(a.mime)
+}
+
+/** Every artifact still in the store, newest first. Broken lines and lines of another version are skipped. */
+export function readArtifacts(projectPath: string): Artifact[] {
+  let text: string
+  try {
+    text = fs.readFileSync(indexFile(projectPath), 'utf8')
+  } catch {
+    return []
+  }
+  const byId = new Map<string, Artifact>()
+  for (const line of text.split('\n')) {
+    if (!line.trim()) continue
+    let d: any
+    try {
+      d = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (!d || d.schema !== ARTIFACTS_SCHEMA || typeof d.id !== 'string') continue
+    if (d.op === 'delete') byId.delete(d.id)
+    else if (d.op === 'add' && (KINDS as readonly string[]).includes(d.kind) && (typeof d.path === 'string' || typeof d.url === 'string')) {
+      const a: Artifact = {
+        id: d.id, time: String(d.time ?? ''), kind: d.kind, title: String(d.title ?? d.id), bot: String(d.bot ?? ''), station: String(d.station ?? ''),
+        size: Number(d.size) || 0, missing: false,
+      }
+      if (Number.isInteger(d.issue)) a.issue = d.issue
+      if (Number.isInteger(d.pr)) a.pr = d.pr
+      if (typeof d.path === 'string') a.path = d.path
+      else a.url = d.url
+      if (typeof d.mime === 'string' && MIMES.has(d.mime)) a.mime = d.mime
+      if (typeof d.note === 'string' && d.note) a.note = d.note
+      byId.set(a.id, a)
+    }
+  }
+  const out = [...byId.values()]
+  for (const a of out) if (a.path) {
+    const f = fileOf(projectPath, a)
+    a.missing = !f || !fs.existsSync(f)
+  }
+  return out.sort((x, y) => (x.time < y.time ? 1 : x.time > y.time ? -1 : 0))
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+function dayLabel(time: string, now: number): string {
+  const t = new Date(time), n = new Date(now)
+  if (isNaN(t.getTime())) return 'Older'
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((start(n) - start(t)) / 864e5)
+  if (days <= 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 7) return 'This week'
+  return `${MONTHS[t.getMonth()]} ${t.getFullYear()}`
+}
+
+const zero = () => Object.fromEntries(KINDS.map((k) => [k, 0])) as Record<Kind, number>
+
+export function buildArtifacts(items: Artifact[], board: BoardFile | null, project: string, projects: string[], now: number): ArtifactsView {
+  const byIssue = new Map<number, string>(), byPr = new Map<number, string>()
+  for (const t of board?.tasks ?? []) {
+    if (!t.milestone) continue
+    const m = /^issue#(\d+)$/.exec(t.ref)
+    if (m) byIssue.set(+m[1], t.milestone)
+    if (t.pr) byPr.set(t.pr, t.milestone)
+  }
+  let repo: string | null = null
+  for (const x of [...(board?.milestones ?? []), ...(board?.tasks ?? [])]) {
+    const m = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\//.exec(x.url || '')
+    if (m) { repo = m[1]; break }
+  }
+  const counts = zero(), bytes = zero()
+  let totalBytes = 0
+  const views: ArtifactView[] = items.map((a) => {
+    counts[a.kind]++
+    const b = a.path && !a.missing ? a.size : 0
+    bytes[a.kind] += b
+    totalBytes += b
+    const milestone = (a.issue && byIssue.get(a.issue)) || (a.pr && byPr.get(a.pr)) || null
+    return { ...a, milestone, day: dayLabel(a.time, now) }
+  })
+  return { project, projects, missing: false, repo, items: views, counts, bytes, total: items.length, totalBytes }
+}
+
+const isImage = (a: Artifact) => (a.mime ?? '').startsWith('image/')
+const dataUrl = (file: string, mime: string) => `data:${mime};base64,${fs.readFileSync(file).toString('base64')}`
+
+/** Makes a JPEG no wider or taller than `px` (macOS sips). */
+export function sipsThumb(src: string, out: string, px = 360): boolean {
+  try {
+    execFileSync('/usr/bin/sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '70', '-Z', String(px), src, '--out', out], { stdio: 'ignore', timeout: 15_000 })
+    return fs.existsSync(out)
+  } catch {
+    return false
+  }
+}
+
+/** A small picture for an image artifact: a cached JPEG, or the image itself when that fails and it is at most 1.5 MB. */
+export function thumbOf(projectPath: string, a: Artifact, cacheDir: string, make: (src: string, out: string) => boolean = sipsThumb): string | null {
+  if (a.kind === 'link' || !isImage(a) || a.missing) return null
+  const src = fileOf(projectPath, a)
+  if (!src || !fs.existsSync(src)) return null
+  const out = path.join(cacheDir, a.id.replace(/[^\w.-]/g, '_') + '.jpg')
+  try {
+    if (fs.existsSync(out)) return dataUrl(out, 'image/jpeg')
+    fs.mkdirSync(cacheDir, { recursive: true })
+    if (a.mime !== 'image/svg+xml' && make(src, out)) return dataUrl(out, 'image/jpeg')
+    return fs.statSync(src).size <= THUMB_MAX ? dataUrl(src, a.mime!) : null
+  } catch {
+    return null
+  }
+}
+
+/** What the preview shows: the image or video itself (size-capped), or the text of a doc or page. */
+export function previewOf(projectPath: string, a: Artifact): Preview {
+  const f = a.missing ? null : fileOf(projectPath, a)
+  if (!f) return { kind: 'none' }
+  try {
+    const size = fs.statSync(f).size
+    const mime = a.mime ?? ''
+    if (mime.startsWith('image/')) return size <= IMAGE_MAX ? { kind: 'image', data: dataUrl(f, mime) } : { kind: 'none' }
+    if (mime.startsWith('video/')) return size <= VIDEO_MAX ? { kind: 'video', data: dataUrl(f, mime) } : { kind: 'none' }
+    const text = mime === 'text/markdown' || mime === 'text/plain' ? 'md' : mime === 'text/html' ? 'html' : null
+    if (text && size <= TEXT_MAX) return { kind: text, text: fs.readFileSync(f, 'utf8') }
+  } catch {
+    /* gone since the list was read */
+  }
+  return { kind: 'none' }
+}
+
+/** Moves a file to the macOS Trash through Finder, so a mistake can be undone there. */
+export function finderTrash(file: string): boolean {
+  try {
+    execFileSync('/usr/bin/osascript', ['-e', 'on run argv', '-e', 'tell application "Finder" to delete (POSIX file (item 1 of argv) as alias)', '-e', 'end run', file], { stdio: 'ignore', timeout: 20_000 })
+    return !fs.existsSync(file)
+  } catch {
+    return false
+  }
+}
+
+/** Deletes artifacts: files go to the Trash, links only leave the index; each gets a delete line. A path outside the store is refused. */
+export function deleteArtifacts(projectPath: string, ids: string[], trash: (file: string) => boolean = finderTrash): { deleted: number; bytes: number; failed: string[] } {
+  const live = new Map(readArtifacts(projectPath).map((a) => [a.id, a]))
+  const done: string[] = [], failed: string[] = []
+  let bytes = 0
+  for (const id of ids) {
+    const a = live.get(id)
+    if (!a) { failed.push(id); continue }
+    if (a.path) {
+      const f = fileOf(projectPath, a)
+      if (!f) { failed.push(id); continue }
+      if (fs.existsSync(f)) {
+        const size = fs.statSync(f).size
+        if (!trash(f)) { failed.push(id); continue }
+        bytes += size
+      }
+    }
+    done.push(id)
+  }
+  if (done.length) {
+    const time = new Date().toISOString().replace(/\.\d+Z$/, 'Z')
+    fs.appendFileSync(indexFile(projectPath), done.map((id) => JSON.stringify({ schema: ARTIFACTS_SCHEMA, op: 'delete', id, time, by: 'owner' }) + '\n').join(''))
+  }
+  return { deleted: done.length, bytes, failed }
+}

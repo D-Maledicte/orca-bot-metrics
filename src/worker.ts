@@ -1,10 +1,14 @@
 // The plugin's worker: scans the bots' transcripts on this machine and answers the panel.
-// It only reads files (Claude Code and Codex transcripts, each project's factory run log) and writes its own
-// cache in ~/.orca/state/bot-metrics. It sends nothing anywhere.
+// It reads files (Claude Code and Codex transcripts, each project's factory run log, board and artifact store) and
+// writes its own cache in ~/.orca/state/bot-metrics. The one write outside that: when the owner deletes artifacts,
+// a delete line in the store's index and the files moved to the Trash. It sends nothing anywhere.
+import { execFile } from 'node:child_process'
+import * as path from 'node:path'
 import type { OrcaWorkerApi } from 'orca/worker'
+import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, storeDir, thumbOf } from './artifacts'
 import { buildBoard, readBoard } from './board'
 import { buildCanvas } from './canvas'
-import { dayOf, readRuns, scan, type Run, type Session } from './collect'
+import { dayOf, readRuns, scan, STATE_DIR, type Run, type Session } from './collect'
 import { build, sessionDetail, type Filter, type Marker, type Summary } from './summary'
 
 const MARKERS = 'markers'
@@ -42,6 +46,24 @@ function runLogs(): Record<string, Run[]> {
   return runs
 }
 
+/** Each project's repo path, from the bots' runs. */
+function projectPaths(): Map<string, string> {
+  const paths = new Map<string, string>()
+  for (const s of sessions) if (s.project && s.projectPath && !paths.has(s.project)) paths.set(s.project, s.projectPath)
+  return paths
+}
+
+/** The repo path of the named project, or of the first project with an artifact store. */
+function artifactProject(project: unknown): { pick: string; repo: string; projects: string[] } {
+  const paths = projectPaths()
+  const projects = [...paths.keys()].sort()
+  const withStore = projects.filter((p) => readArtifacts(paths.get(p)!).length > 0)
+  const pick = typeof project === 'string' && paths.has(project) ? project : withStore[0] ?? projects[0] ?? ''
+  return { pick, repo: pick ? paths.get(pick)! : '', projects }
+}
+
+const THUMBS = path.join(STATE_DIR, 'thumbs')
+
 function cleanFilter(f: Filter | undefined): Filter {
   const out: Filter = {}
   for (const k of ['bot', 'kind', 'project'] as const) if (typeof f?.[k] === 'string' && f[k]) out[k] = f[k]!.slice(0, 80)
@@ -64,12 +86,78 @@ export default function activate(orca: OrcaWorkerApi): void {
 
   orca.panels.handle('board.get', async ({ project, refresh }) => {
     await ensureScan(Boolean(refresh))
-    const paths = new Map<string, string>()
-    for (const s of sessions) if (s.project && s.projectPath && !paths.has(s.project)) paths.set(s.project, s.projectPath)
+    const paths = projectPaths()
     const projects = [...paths.keys()].sort()
     const withBoard = projects.filter((p) => readBoard(paths.get(p)!))
     const pick = typeof project === 'string' && paths.has(project) ? project : withBoard[0] ?? projects[0] ?? ''
     return buildBoard(pick ? readBoard(paths.get(pick)!) : null, sessions.filter((s) => s.project === pick), pick, projects)
+  })
+
+  orca.panels.handle('artifacts.get', async ({ project, refresh }) => {
+    await ensureScan(Boolean(refresh))
+    const { pick, repo, projects } = artifactProject(project)
+    if (!repo) return { ...buildArtifacts([], null, pick, projects, Date.now()), missing: true }
+    const items = readArtifacts(repo)
+    const view = buildArtifacts(items, readBoard(repo), pick, projects, Date.now())
+    view.missing = items.length === 0
+    // Thumbnails come one batch at a time through artifacts.thumbs; here only whether there is one to ask for.
+    for (const v of view.items) {
+      v.file = v.path ? fileOf(repo, v) : null
+      v.thumb = !v.missing && (v.mime ?? '').startsWith('image/') ? true : null
+    }
+    return view
+  })
+
+  orca.panels.handle('artifacts.thumbs', async ({ project, ids }) => {
+    await ensureScan(false)
+    const { pick, repo } = artifactProject(project)
+    const out: Record<string, string | null> = {}
+    if (!repo || !Array.isArray(ids)) return out
+    const want = new Set(ids.slice(0, 24))
+    const dir = path.join(THUMBS, pick.replace(/[^\w.-]/g, '_'))
+    for (const a of readArtifacts(repo)) if (want.has(a.id)) out[a.id] = thumbOf(repo, a, dir)
+    return out
+  })
+
+  orca.panels.handle('artifacts.preview', async ({ project, id }) => {
+    await ensureScan(false)
+    const { repo } = artifactProject(project)
+    const a = repo ? readArtifacts(repo).find((x) => x.id === id) : undefined
+    return a ? previewOf(repo, a) : { kind: 'none' as const }
+  })
+
+  orca.panels.handle('artifacts.delete', async ({ project, ids }) => {
+    await ensureScan(false)
+    const { repo } = artifactProject(project)
+    if (!repo) throw new Error('That project is not known yet; refresh and try again.')
+    if (!Array.isArray(ids)) return { deleted: 0, bytes: 0, failed: [] }
+    return deleteArtifacts(repo, ids.filter((x): x is string => typeof x === 'string').slice(0, 1000))
+  })
+
+  // Show in Finder / Open: only a file inside the store, or an http(s) link.
+  orca.panels.handle('artifacts.reveal', async ({ project, id }) => {
+    await ensureScan(false)
+    const { repo } = artifactProject(project)
+    const a = repo ? readArtifacts(repo).find((x) => x.id === id) : undefined
+    if (!repo) throw new Error('That project is not known yet; refresh and try again.')
+    const f = a && !a.missing ? fileOf(repo, a) : null
+    execFile('/usr/bin/open', ['-R', f ?? storeDir(repo)], () => {})
+    return { ok: true as const }
+  })
+
+  orca.panels.handle('artifacts.open', async ({ project, id }) => {
+    await ensureScan(false)
+    const { repo } = artifactProject(project)
+    const a = repo ? readArtifacts(repo).find((x) => x.id === id) : undefined
+    if (!a) return { ok: false }
+    // A link opens in the browser; a file of a known, safe type in its app; anything else (a build, an unknown
+    // type that could run) is only shown in Finder.
+    const file = a.url || a.missing ? null : fileOf(repo, a)
+    if (a.url && openable(a)) execFile('/usr/bin/open', [a.url], () => {})
+    else if (file && openable(a)) execFile('/usr/bin/open', [file], () => {})
+    else if (file) execFile('/usr/bin/open', ['-R', file], () => {})
+    else return { ok: false }
+    return { ok: true }
   })
 
   orca.panels.handle('session.get', async ({ id }) => {
