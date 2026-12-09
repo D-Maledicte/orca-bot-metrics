@@ -1,8 +1,9 @@
 // The collector and the summary on a made-up home folder: numbers small enough to check by hand.
 import * as fs from 'node:fs'
+import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { commandWord } from './attrib'
-import { readRuns, scan, type Session } from './collect'
+import { botName, extraRoots, parseWslList, readRuns, scan, type Session } from './collect'
 import { makeHome } from './fixture'
 import { build } from './summary'
 
@@ -117,4 +118,45 @@ test('names a shell command by its program, after any cd', () => {
   assert.equal(commandWord('/usr/bin/grep -n x f'), 'grep')
   assert.equal(commandWord('$(git rev-parse --show-toplevel)/x.sh'), 'script')
   assert.equal(commandWord('cd /x'), 'cd')
+})
+
+test('counts the bots of another home (a WSL distro) under their own host, never mixed with this one', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  const { home: wsl } = makeHome(now)
+  try {
+    // The same bot folder on the other host, plus the scratchpad folder of one of its sessions.
+    const src = path.join(wsl, '.claude', 'projects', '-Users-x--orca-bots-gilfoyle', 's-claude.jsonl')
+    const linux = path.join(wsl, '.claude', 'projects', '-home-x--orca-bots-gilfoyle')
+    const pad = path.join(wsl, '.claude', 'projects', '-tmp-claude-1000--home-x--orca-bots-gilfoyle-a73e4122-7087-4fc9-a9be-9184edcf3bd0-scratchpad')
+    fs.mkdirSync(linux)
+    fs.mkdirSync(pad)
+    fs.renameSync(src, path.join(linux, 's-claude.jsonl'))
+    fs.copyFileSync(path.join(linux, 's-claude.jsonl'), path.join(pad, 's-pad.jsonl'))
+    const { sessions } = await scan(30, home, undefined, [{ home: wsl, host: 'Ubuntu' }])
+    assert.deepEqual(sessions.map((s) => [s.prov, s.bot]).sort(), [
+      ['claude', 'gilfoyle'], ['claude', 'gilfoyle@Ubuntu'], ['claude', 'gilfoyle@Ubuntu'], ['codex', 'big-head'], ['codex', 'big-head@Ubuntu']
+    ])
+    const s = build({ sessions, runs: {}, days: 7, now, markers: [], scan: null, scanning: false })
+    assert.deepEqual(s.byBot.map((g) => [g.key, g.total]).sort(), [['Big Head (Ubuntu)', 6570], ['Big Head', 6570], ['Gilfoyle (Ubuntu)', 24800], ['Gilfoyle', 12400]])
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+    fs.rmSync(wsl, { recursive: true, force: true })
+  }
+})
+
+test('reads running WSL distros from wsl.exe output and extra homes from the environment', async () => {
+  const utf16 = Buffer.from('﻿Ubuntu\r\nEntornoFront\r\n', 'utf16le')
+  assert.deepEqual(parseWslList(utf16), ['Ubuntu', 'EntornoFront'])
+  assert.deepEqual(parseWslList(Buffer.from('There are no running distributions.\r\n', 'utf16le')), [])
+  assert.equal(botName('orion-xe-aquarii@Ubuntu'), 'Orion-xe-aquarii (Ubuntu)')
+  const old = process.env.BOT_METRICS_EXTRA_HOMES
+  process.env.BOT_METRICS_EXTRA_HOMES = ['srv=/mnt/srv/home', '/other/home', ''].join(path.delimiter)
+  try {
+    const roots = await extraRoots()
+    assert.deepEqual(roots.slice(0, 2), [{ host: 'srv', home: '/mnt/srv/home' }, { host: 'home', home: '/other/home' }])
+  } finally {
+    if (old === undefined) delete process.env.BOT_METRICS_EXTRA_HOMES
+    else process.env.BOT_METRICS_EXTRA_HOMES = old
+  }
 })

@@ -1,6 +1,7 @@
 // Collector: reads each bot's Claude Code and Codex transcripts plus every project's factory run log,
 // and builds the numbers the panel shows. Pure Node, no Orca API, so it can be tested on its own.
 // Only numbers and short titles leave this file: prompt and reply text is never stored.
+import { execFile } from 'node:child_process'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
@@ -39,12 +40,15 @@ export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
-const CACHE_VERSION = 5
+const CACHE_VERSION = 6
 export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 const CACHE_FILE = path.join(STATE_DIR, 'cache.json')
 const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big Head' }
 
+/** A bot's display name from its folder; a bot from another host is `<folder>@<host>` and shows the host. */
 export function botName(folder: string): string {
+  const at = folder.indexOf('@')
+  if (at > 0) return `${botName(folder.slice(0, at))} (${folder.slice(at + 1)})`
   return BOT_NAMES[folder] ?? folder.charAt(0).toUpperCase() + folder.slice(1)
 }
 export function total(t: Tok): number {
@@ -213,7 +217,7 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
   const cl = classify(first ?? '')
   return {
     id, bot, prov: 'claude', ...cl, rows: [...rows.values()], noreply: last.slice(-200).includes('NO_REPLY'),
-    t0, t1, ws, pr: topVote(votes), sub: file.includes('/subagents/'), ...at.finish(dayOf)
+    t0, t1, ws, pr: topVote(votes), sub: /[\\/]subagents[\\/]/.test(file), ...at.finish(dayOf)
   }
 }
 
@@ -388,13 +392,69 @@ function saveCache(c: Cache): void {
 
 export type ScanResult = { sessions: Session[]; scanned: number; reused: number; ms: number }
 
-/** Scans transcripts changed in the last `days` days. A file is re-read only when its size or time changed. */
-export async function scan(days: number, home: string = HOME, shouldStop?: () => boolean): Promise<ScanResult> {
-  const started = Date.now()
-  const since = started - days * 86_400_000
-  const cache = home === HOME ? loadCache() : { v: CACHE_VERSION, files: {} }
+/** Another home folder whose transcripts count too, e.g. a WSL distro's home seen from Windows. Its bots get `@<host>`. */
+export type Root = { home: string; host: string }
+
+/** Distro names in `wsl.exe --list --running --quiet` output (UTF-16 on Windows). */
+export function parseWslList(out: Buffer | string): string[] {
+  const text = typeof out === 'string' ? out : out.includes(0) ? out.toString('utf16le') : out.toString('utf8')
+  return text
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\0/g, '').trim())
+    .filter((l) => /^[\w.-]+$/.test(l))
+}
+
+let wslSeen: { at: number; list: string[] } | null = null
+/** WSL distros that are running now. Asking does not start one; a stopped distro is never touched. */
+function runningDistros(): Promise<string[]> {
+  if (process.platform !== 'win32' || process.env.BOT_METRICS_WSL === '0') return Promise.resolve([])
+  if (wslSeen && Date.now() - wslSeen.at < 60_000) return Promise.resolve(wslSeen.list)
+  return new Promise((resolve) => {
+    execFile('wsl.exe', ['--list', '--running', '--quiet'], { encoding: 'buffer', timeout: 5000, windowsHide: true }, (err, out) => {
+      const list = err ? [] : parseWslList(out)
+      wslSeen = { at: Date.now(), list }
+      resolve(list)
+    })
+  })
+}
+
+/**
+ * Extra homes to scan: each running WSL distro's users (through \\wsl.localhost) and the folders in
+ * BOT_METRICS_EXTRA_HOMES (`path` or `host=path`, separated like PATH). A home without transcripts is skipped.
+ */
+export async function extraRoots(): Promise<Root[]> {
+  const roots: Root[] = []
+  for (const e of (process.env.BOT_METRICS_EXTRA_HOMES ?? '').split(path.delimiter)) {
+    const t = e.trim()
+    if (!t) continue
+    const m = /^([\w.-]+)=(.+)$/.exec(t)
+    roots.push(m ? { host: m[1], home: m[2] } : { host: path.basename(t) || t, home: t })
+  }
+  for (const d of await runningDistros()) {
+    const base = `\\\\wsl.localhost\\${d}`
+    let users: string[] = []
+    try {
+      users = fs.readdirSync(base + '\\home').map((u) => base + '\\home\\' + u)
+    } catch {
+      /* no /home */
+    }
+    for (const home of [...users, base + '\\root']) {
+      if (fs.existsSync(path.join(home, '.claude', 'projects'))) roots.push({ home, host: d })
+    }
+  }
+  return roots
+}
+
+// A bot's Claude Code folder: <home path>--orca-bots-<bot>, or the scratchpad of one of its sessions.
+const CLAUDE_BOT_RE = /--orca-bots-(.+?)(?:-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-scratchpad)?$/
+
+type Source = { file: string; bot: string | null; host: string }
+
+/** The transcript files of one home changed since `since`. */
+function sources(home: string, host: string, since: number): Source[] {
+  const files: Source[] = []
   const claudeRoot = path.join(home, '.claude', 'projects')
-  const files: { file: string; bot: string | null }[] = []
   let dirs: string[] = []
   try {
     dirs = fs.readdirSync(claudeRoot)
@@ -402,22 +462,35 @@ export async function scan(days: number, home: string = HOME, shouldStop?: () =>
     /* no Claude transcripts */
   }
   for (const d of dirs) {
-    const m = /--orca-bots-(.+)$/.exec(d)
+    const m = CLAUDE_BOT_RE.exec(d)
     if (!m) continue
     const list: string[] = []
     walk(path.join(claudeRoot, d), list, since)
-    for (const f of list) files.push({ file: f, bot: m[1] })
+    for (const f of list) files.push({ file: f, bot: m[1], host })
   }
   const codex: string[] = []
   walk(path.join(home, '.codex', 'sessions'), codex, since)
-  for (const f of codex) files.push({ file: f, bot: null })
+  for (const f of codex) files.push({ file: f, bot: null, host })
+  return files
+}
+
+/**
+ * Scans transcripts changed in the last `days` days, in `home` and the extra roots (by default only for
+ * the real home, not one set by BOT_METRICS_HOME: see extraRoots). A file is re-read only when its size or time changed.
+ */
+export async function scan(days: number, home: string = HOME, shouldStop?: () => boolean, extra?: Root[]): Promise<ScanResult> {
+  const started = Date.now()
+  const since = started - days * 86_400_000
+  const cache = home === HOME ? loadCache() : { v: CACHE_VERSION, files: {} }
+  const files = sources(home, '', since)
+  for (const r of extra ?? (home === HOME && !process.env.BOT_METRICS_HOME ? await extraRoots() : [])) files.push(...sources(r.home, r.host, since))
 
   const next: Cache = { v: CACHE_VERSION, files: {} }
   const sessions: Session[] = []
   let scanned = 0
   let reused = 0
   let dirty = 0
-  for (const { file, bot } of files) {
+  for (const { file, bot, host } of files) {
     if (shouldStop?.()) break
     let st: fs.Stats
     try {
@@ -437,6 +510,7 @@ export async function scan(days: number, home: string = HOME, shouldStop?: () =>
       } catch {
         s = null
       }
+      if (s && host) s.bot += '@' + host
       entry = { size: st.size, mtime: st.mtimeMs, session: s }
       scanned++
       dirty++
