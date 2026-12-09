@@ -1,5 +1,6 @@
 // The collector and the summary on a made-up home folder: numbers small enough to check by hand.
 import * as fs from 'node:fs'
+import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { commandWord } from './attrib'
 import { readRuns, scan, type Session } from './collect'
@@ -66,6 +67,32 @@ for (const ws of ['bot-reviewer-20261130T101045', 'bot-reviewer-20261202T124237-
     }
   })
 }
+
+test('reads Windows paths: a Codex bot folder with backslashes and a station prompt with a drive path', async () => {
+  const { home } = makeHome(Date.now())
+  try {
+    // Rewrite the made-up transcripts the way they look on Windows.
+    const codexFile = path.join(home, '.codex', 'sessions', '2026', '11', '30', 'rollout-s-codex.jsonl')
+    const codex = fs.readFileSync(codexFile, 'utf8').split('\n')
+    const meta = JSON.parse(codex[0])
+    meta.payload.cwd = 'C:\\Users\\x\\.orca\\bots\\big-head'
+    codex[0] = JSON.stringify(meta)
+    fs.writeFileSync(codexFile, codex.join('\n'))
+    const claudeFile = path.join(home, '.claude', 'projects', '-Users-x--orca-bots-gilfoyle', 's-claude.jsonl')
+    const claude = fs.readFileSync(claudeFile, 'utf8').split('\n')
+    const first = JSON.parse(claude[0])
+    first.message.content = 'Project: demo (C:\\src\\demo, GitHub o/demo). Station: reviewer. Follow C:\\src\\demo/factory/RUN.md.'
+    claude[0] = JSON.stringify(first)
+    fs.writeFileSync(claudeFile, claude.join('\n'))
+
+    const { sessions } = await scan(30, home)
+    assert.deepEqual(sessions.map((s) => [s.prov, s.bot]).sort(), [['claude', 'gilfoyle'], ['codex', 'big-head']])
+    const c = sessions.find((s) => s.prov === 'claude')!
+    assert.deepEqual([c.kind, c.project, c.projectPath], ['station:reviewer', 'demo', 'C:\\src\\demo'])
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
 
 const flat = (s: Session) => {
   const out: Record<string, [number, number]> = {}
