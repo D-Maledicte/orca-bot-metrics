@@ -6,9 +6,10 @@ machine and shows where their tokens go. Nothing is sent anywhere.
 ## What you need
 
 - **Orca 1.4.246 or newer**, with plugins turned on: `orca plugin system on`.
-- **Bots in Orca** that run Claude Code or Codex. Bot Metrics finds their transcripts on its own:
+- **Bots in Orca** that run Claude Code, Codex or omp. Bot Metrics finds their transcripts on its own:
   - Claude Code: `~/.claude/projects/*--orca-bots-*`
   - Codex: `~/.codex/sessions`, for sessions whose working folder is `~/.orca/bots/<bot>`
+  - omp: `~/.omp/agent/sessions/*orca-bots-<bot>`
 - **Optional, for the Canvas and PRs views:** a factory run log in each project
   (`<repo>/.git/factory/runs.jsonl`). [Orca Bot Factory](https://github.com/ngoclinh93qt/orca-bot-factory)
   writes one. Without it, every other view still works.

@@ -1,5 +1,5 @@
 // The plugin's worker: scans the bots' transcripts on this machine and answers the panel.
-// It reads files (Claude Code and Codex transcripts, each project's factory run log, changelog, board and artifact store) and
+// It reads files (Claude Code, Codex and omp transcripts, each project's factory run log, changelog, board and artifact store) and
 // writes its own cache and summary.json in ~/.orca/state/bot-metrics. Its other writes: a one-line note for Bot Factory
 // (.git/factory/team-focus.json) when the owner asks to see a bot there, and, when the owner deletes artifacts,
 // a delete line in the store's index and the files moved to the Trash. It sends nothing anywhere.

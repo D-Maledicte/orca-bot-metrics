@@ -4,8 +4,8 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { commandWord } from './attrib'
-import { botName, extraRoots, olderCaches, parseWslList, readRuns, scan, writes, wsl, type Session } from './collect'
-import { makeHome } from './fixture'
+import { botName, botOfCwd, extraRoots, olderCaches, parseWslList, readRuns, scan, writes, wsl, type Session } from './collect'
+import { addOmp, makeHome } from './fixture'
 import { build } from './summary'
 
 test('counts each reply once, splits Codex cached input, and joins a run to its PR', async () => {
@@ -349,4 +349,45 @@ test('a scan reports the sessions read so far while it runs', async () => {
 test('a new cache file replaces the older versions, never a newer one', () => {
   assert.deepEqual(olderCaches(['cache.json', 'cache-v6.json', 'cache-v7.json', 'cache-v8.json', 'cache-v6.json.tmp', 'thumbs', 'other.json'], 7),
     ['cache.json', 'cache-v6.json', 'cache-v6.json.tmp'])
+})
+
+test('reads an omp session: each reply once, cache read and write, no side calls, NO_REPLY, Windows working folder', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  addOmp(home, now)
+  try {
+    const { sessions } = await scan(30, home)
+    // One omp session: not the side folder's change log, not the other working folder.
+    assert.equal(sessions.filter((s) => s.prov === 'omp').length, 1)
+    const omp = sessions.find((s) => s.prov === 'omp')!
+    assert.equal(omp.id, 's-omp')
+    assert.equal(omp.bot, 'demo-bot')
+    assert.equal(omp.kind, 'chat')
+    assert.equal(omp.noreply, true)
+    assert.equal(omp.pr, 9)
+    assert.equal(omp.t1 - omp.t0, 2000)
+    assert.deepEqual(omp.rows.map((r) => [r.model, r.inp, r.cw, r.cr, r.out, r.calls]), [['claude-opus-5-5', 4, 1000, 5100, 100, 2]])
+    assert.equal(omp.startup, 3004)
+    const b = flat(omp)
+    assert.equal(Object.values(b).reduce((a, v) => a + v[1], 0), 6204)
+    assert.ok(b['Shell output|gh pr'], Object.keys(b).join(','))
+    const s = build({ sessions, runs: {}, days: 7, now, markers: [], scan: null, scanning: false })
+    assert.deepEqual(s.byBot.find((g) => g.key === 'Demo-bot')?.total, 6204)
+    assert.equal(botOfCwd('C:\\Users\\x\\.orca\\bots\\demo-bot'), 'demo-bot')
+    assert.equal(botOfCwd('/home/x/.orca/bots/other-bot/'), 'other-bot')
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('an omp run that writes before NO_REPLY is not counted as empty', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  addOmp(home, now, 'gh pr comment 9 --body-file r.md')
+  try {
+    const omp = (await scan(30, home)).sessions.find((s) => s.prov === 'omp')!
+    assert.equal(omp.noreply, false)
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
 })
