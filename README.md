@@ -18,7 +18,7 @@ orca plugin install ngoclinh93qt/orca-bot-metrics --approve <fingerprint>
 orca plugin open ngoclinh93qt.bot-metrics --panel bot-metrics
 ```
 
-Needs Orca 1.4.246 or newer and bots that run Claude Code or Codex. The full guide, with the
+Needs Orca 1.4.246 or newer and bots that run Claude Code, Codex or omp. The full guide, with the
 Canvas set-up, updates and troubleshooting, is in [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Made for Orca Bot Factory
@@ -140,6 +140,8 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
   (found with `wsl.exe --list --running`, so a stopped distro is never started; `BOT_METRICS_WSL=0` turns this off),
   and the folders listed in `BOT_METRICS_EXTRA_HOMES` (`path` or `host=path`, separated like `PATH`). A bot from
   another home shows as `Bot (host)`, so the same bot folder on two hosts never mixes
+- omp sessions in `~/.omp/agent/sessions/*orca-bots-<bot>` (each model reply counted once by response id; omp's
+  own side calls, such as job captions, are not counted)
 - `<project>/.git/factory/runs.jsonl` of every project a station run names in its prompt (optional:
   without it the Canvas and PR views say so and everything else works)
 - `<project>/.git/factory/board.json` for the Milestones view (optional, `bot-board/1`)
@@ -154,7 +156,7 @@ a file's base name), never prompt or reply text.
 ## Files
 
 - `src/attrib.ts` splits each call's context (pure, no I/O)
-- `src/collect.ts` reads Claude Code and Codex transcripts and run logs
+- `src/collect.ts` reads Claude Code, Codex and omp transcripts and run logs
 - `src/summary.ts` builds the tables, the timeline, the savings ideas and a run's replay
 - `src/runlog.ts` reads the run log standard (and older factory lines)
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs

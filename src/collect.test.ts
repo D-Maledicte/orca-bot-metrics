@@ -3,8 +3,8 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { commandWord } from './attrib'
-import { botName, extraRoots, parseWslList, readRuns, scan, type Session } from './collect'
-import { makeHome } from './fixture'
+import { botName, botOfCwd, extraRoots, parseWslList, readRuns, scan, type Session } from './collect'
+import { addOmp, makeHome } from './fixture'
 import { build } from './summary'
 
 test('counts each reply once, splits Codex cached input, and joins a run to its PR', async () => {
@@ -158,5 +158,34 @@ test('reads running WSL distros from wsl.exe output and extra homes from the env
   } finally {
     if (old === undefined) delete process.env.BOT_METRICS_EXTRA_HOMES
     else process.env.BOT_METRICS_EXTRA_HOMES = old
+  }
+})
+
+test('reads an omp session: each reply once, cache read and write, no side calls, NO_REPLY, Windows working folder', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  addOmp(home, now)
+  try {
+    const { sessions } = await scan(30, home)
+    // One omp session: not the side folder's change log, not the other working folder.
+    assert.equal(sessions.filter((s) => s.prov === 'omp').length, 1)
+    const omp = sessions.find((s) => s.prov === 'omp')!
+    assert.equal(omp.id, 's-omp')
+    assert.equal(omp.bot, 'shifty')
+    assert.equal(omp.kind, 'chat')
+    assert.equal(omp.noreply, true)
+    assert.equal(omp.pr, 9)
+    assert.equal(omp.t1 - omp.t0, 2000)
+    assert.deepEqual(omp.rows.map((r) => [r.model, r.inp, r.cw, r.cr, r.out, r.calls]), [['claude-opus-5-5', 4, 1000, 5100, 100, 2]])
+    assert.equal(omp.startup, 3004)
+    const b = flat(omp)
+    assert.equal(Object.values(b).reduce((a, v) => a + v[1], 0), 6204)
+    assert.ok(b['Shell output|gh pr'], Object.keys(b).join(','))
+    const s = build({ sessions, runs: {}, days: 7, now, markers: [], scan: null, scanning: false })
+    assert.deepEqual(s.byBot.find((g) => g.key === 'Shifty')?.total, 6204)
+    assert.equal(botOfCwd('C:\\Users\\x\\.orca\\bots\\shifty'), 'shifty')
+    assert.equal(botOfCwd('/home/x/.orca/bots/gy-carpincho/'), 'gy-carpincho')
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
   }
 })

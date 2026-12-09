@@ -1,4 +1,4 @@
-// Collector: reads each bot's Claude Code and Codex transcripts plus every project's factory run log,
+// Collector: reads each bot's Claude Code, Codex and omp transcripts plus every project's factory run log,
 // and builds the numbers the panel shows. Pure Node, no Orca API, so it can be tested on its own.
 // Only numbers and short titles leave this file: prompt and reply text is never stored.
 import { execFile } from 'node:child_process'
@@ -6,14 +6,14 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import * as readline from 'node:readline'
-import { Attributor, chars, emptyOwn, toolCat, toolKey, type Breakdown, type Cat, type Own, type Step } from './attrib'
+import { Attributor, baseName, chars, emptyOwn, toolCat, toolKey, type Breakdown, type Cat, type Own, type Step } from './attrib'
 
 export type Tok = { inp: number; cw: number; cr: number; out: number; calls: number }
 export type DayModel = Tok & { day: string; model: string }
 export type Session = {
   id: string
   bot: string
-  prov: 'claude' | 'codex'
+  prov: 'claude' | 'codex' | 'omp'
   kind: string // station:<name> | chat
   project: string // factory project name, or ''
   projectPath: string
@@ -40,7 +40,7 @@ export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
-const CACHE_VERSION = 6
+const CACHE_VERSION = 7
 export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 const CACHE_FILE = path.join(STATE_DIR, 'cache.json')
 const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big Head' }
@@ -354,6 +354,137 @@ async function readCodex(file: string): Promise<Session | null> {
   return { id, bot, prov: 'codex', ...c, rows: [...rows.values()], noreply: last.slice(-200).includes('NO_REPLY'), t0, t1, ws, pr: topVote(votes), sub: false, ...at.finish(dayOf) }
 }
 
+/** A bot folder in a working folder, with either path separator: `<home>/.orca/bots/<bot>`. */
+export function botOfCwd(cwd: unknown): string {
+  const m = /[\\/]\.orca[\\/]bots[\\/]([^\\/]+)/.exec(typeof cwd === 'string' ? cwd : '')
+  return m ? m[1] : ''
+}
+
+// omp tool names, as the Claude Code tools they match; anything else keeps its own name.
+const OMP_TOOLS: Record<string, string> = {
+  bash: 'Bash', read: 'Read', edit: 'Edit', write: 'Write', grep: 'Grep', glob: 'Glob',
+  web_search: 'WebSearch', web_fetch: 'WebFetch', fetch: 'WebFetch', task: 'Task', skill: 'Skill'
+}
+function ompTool(name: string, args: any): [string, any] {
+  const n = OMP_TOOLS[name] ?? name
+  return [n, n === 'Read' ? { file_path: args?.path ?? args?.file_path } : (args ?? {})]
+}
+
+/**
+ * One omp session file (~/.omp/agent/sessions/<folder>/<time>_<id>.jsonl). Each model reply is counted once,
+ * by response id. Side calls omp makes for itself (model_usage lines, e.g. job captions) are not counted,
+ * like Claude Code side tasks.
+ */
+async function readOmp(file: string, folderBot: string): Promise<Session | null> {
+  const seen = new Map<string, { ms: number; model: string; u: Record<string, number> }>()
+  const votes = new Map<number, number>()
+  const tools = new Map<string, [string, any]>()
+  const at = new Attributor()
+  let lastCallId = ''
+  let bot = folderBot
+  let id = path.basename(file, '.jsonl')
+  let model = '?'
+  let first: string | null = null
+  let last = ''
+  let ws = ''
+  let t0 = 0
+  let t1 = 0
+  for await (const l of lines(file)) {
+    if (!ws) {
+      const w = WS_RE.exec(l)
+      if (w) ws = w[1]
+    }
+    let d: any
+    try {
+      d = JSON.parse(l)
+    } catch {
+      continue
+    }
+    const ms = d.timestamp ? Date.parse(d.timestamp) : 0
+    if (ms) {
+      if (!t0) t0 = ms
+      t1 = ms
+    }
+    switch (d.type) {
+      case 'session':
+        if (typeof d.id === 'string') id = d.id
+        bot = botOfCwd(d.cwd) || bot
+        continue
+      case 'model_change':
+        if (typeof d.model === 'string') model = d.model.replace(/^[\w-]+\//, '')
+        continue
+      case 'custom':
+        if (d.customType === 'date-cwd-reminder') at.add('Harness lists', 'Reminders', String(d.data?.reminder ?? '').length)
+        continue
+      case 'custom_message':
+        at.add('Harness lists', String(d.customType ?? 'Notices').slice(0, 40), typeof d.content === 'string' ? d.content.length : chars(d.content))
+        continue
+      case 'message':
+        break
+      default:
+        continue
+    }
+    const m = d.message ?? {}
+    const c = m.content
+    if (m.role === 'user') {
+      if (l.length < 200_000) countPrs(l, votes)
+      if (first === null) first = typeof c === 'string' ? c : Array.isArray(c) ? c.map((x: any) => x?.text ?? '').join(' ') : ''
+      at.add('Prompts', 'Messages', chars(c))
+      continue
+    }
+    if (m.role === 'fileMention') {
+      for (const f of Array.isArray(m.files) ? m.files : []) at.add('File reads', baseName(String(f?.path ?? '')) || 'Mention', String(f?.content ?? '').length)
+      continue
+    }
+    if (m.role === 'toolResult') {
+      const [name, input] = tools.get(m.toolCallId) ?? ompTool(String(m.toolName ?? '?'), {})
+      at.add(toolCat(name), toolKey(name, input), chars(c))
+      continue
+    }
+    if (m.role !== 'assistant') {
+      at.add('Harness lists', 'Notices', chars(c))
+      continue
+    }
+    const own = emptyOwn()
+    if (Array.isArray(c)) {
+      for (const b of c) {
+        if (b?.type === 'text' && typeof b.text === 'string') {
+          last = b.text
+          own.Replies += b.text.length
+        } else if (b?.type === 'thinking') own.Thinking += (typeof b.thinking === 'string' ? b.thinking.length : 0) || 300
+        else if (b?.type === 'toolCall') {
+          const input = JSON.stringify(b.arguments ?? {})
+          own['Tool calls'] += input.length
+          tools.set(b.id, ompTool(String(b.name ?? ''), b.arguments))
+          countPrs(input.slice(0, 4000), votes)
+        }
+      }
+    }
+    const u = m.usage
+    if (!u || !ms) continue
+    const key = m.responseId ?? d.id
+    const mdl = typeof m.model === 'string' ? m.model : model
+    const ctx = (u.input ?? 0) + (u.cacheWrite ?? 0) + (u.cacheRead ?? 0)
+    if (!seen.has(key)) {
+      seen.set(key, { ms, model: mdl, u })
+      at.call(ms, ctx, u.output ?? 0, own)
+      lastCallId = key
+    } else if (key === lastCallId) {
+      seen.get(key)!.u = u
+      at.touchLast(u.output ?? 0, own)
+    }
+  }
+  if (!seen.size) return null
+  const rows = new Map<string, DayModel>()
+  for (const { ms, model, u } of seen.values()) {
+    addRow(rows, ms, model, { inp: u.input ?? 0, cw: u.cacheWrite ?? 0, cr: u.cacheRead ?? 0, out: u.output ?? 0 })
+  }
+  return {
+    id, bot, prov: 'omp', ...classify(first ?? ''), rows: [...rows.values()], noreply: last.slice(-200).includes('NO_REPLY'),
+    t0, t1, ws, pr: topVote(votes), sub: false, ...at.finish(dayOf)
+  }
+}
+
 function walk(dir: string, out: string[], sinceMs: number): void {
   let ents: fs.Dirent[]
   try {
@@ -449,7 +580,7 @@ export async function extraRoots(): Promise<Root[]> {
 // A bot's Claude Code folder: <home path>--orca-bots-<bot>, or the scratchpad of one of its sessions.
 const CLAUDE_BOT_RE = /--orca-bots-(.+?)(?:-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-scratchpad)?$/
 
-type Source = { file: string; bot: string | null; host: string }
+type Source = { file: string; bot: string; host: string; prov: Session['prov'] }
 
 /** The transcript files of one home changed since `since`. */
 function sources(home: string, host: string, since: number): Source[] {
@@ -466,11 +597,38 @@ function sources(home: string, host: string, since: number): Source[] {
     if (!m) continue
     const list: string[] = []
     walk(path.join(claudeRoot, d), list, since)
-    for (const f of list) files.push({ file: f, bot: m[1], host })
+    for (const f of list) files.push({ file: f, bot: m[1], host, prov: 'claude' })
   }
   const codex: string[] = []
   walk(path.join(home, '.codex', 'sessions'), codex, since)
-  for (const f of codex) files.push({ file: f, bot: null, host })
+  for (const f of codex) files.push({ file: f, bot: '', host, prov: 'codex' })
+  // omp: one folder per working folder (`-.orca-bots-<bot>` for ~/.orca/bots/<bot>), session files at its top.
+  const ompRoot = path.join(home, '.omp', 'agent', 'sessions')
+  let omp: string[] = []
+  try {
+    omp = fs.readdirSync(ompRoot)
+  } catch {
+    /* no omp sessions */
+  }
+  for (const d of omp) {
+    const m = /orca-bots-(.+)$/.exec(d)
+    if (!m) continue
+    let names: string[] = []
+    try {
+      names = fs.readdirSync(path.join(ompRoot, d))
+    } catch {
+      continue
+    }
+    for (const n of names) {
+      if (!n.endsWith('.jsonl')) continue
+      const f = path.join(ompRoot, d, n)
+      try {
+        if (fs.statSync(f).mtimeMs >= since) files.push({ file: f, bot: m[1], host, prov: 'omp' })
+      } catch {
+        /* gone */
+      }
+    }
+  }
   return files
 }
 
@@ -490,7 +648,7 @@ export async function scan(days: number, home: string = HOME, shouldStop?: () =>
   let scanned = 0
   let reused = 0
   let dirty = 0
-  for (const { file, bot, host } of files) {
+  for (const { file, bot, host, prov } of files) {
     if (shouldStop?.()) break
     let st: fs.Stats
     try {
@@ -506,7 +664,7 @@ export async function scan(days: number, home: string = HOME, shouldStop?: () =>
     } else {
       let s: Session | null = null
       try {
-        s = bot === null ? await readCodex(file) : await readClaude(file, bot)
+        s = prov === 'codex' ? await readCodex(file) : prov === 'omp' ? await readOmp(file, bot) : await readClaude(file, bot)
       } catch {
         s = null
       }

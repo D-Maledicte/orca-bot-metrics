@@ -51,3 +51,32 @@ export function makeHome(now: number, ws = 'bot-reviewer-20261130T101045'): { ho
   fs.writeFileSync(path.join(project, '.git', 'factory', 'runs.jsonl'), runs.map((x) => JSON.stringify(x)).join('\n') + '\n')
   return { home, project }
 }
+
+/** An omp session of a Windows bot (backslash working folder) that found no work, as omp writes it. */
+export function addOmp(home: string, now: number): void {
+  const iso = (ms: number) => new Date(ms).toISOString()
+  const t = now - 1_800_000
+  const usage = (input: number, cacheWrite: number, cacheRead: number, output: number) => ({ input, output, cacheRead, cacheWrite, totalTokens: input + output + cacheRead + cacheWrite })
+  const lines = [
+    { type: 'title', v: 1, title: '', updatedAt: iso(t) },
+    { type: 'session', version: 3, id: 's-omp', timestamp: iso(t), cwd: 'C:\\Users\\x\\.orca\\bots\\shifty' },
+    { type: 'model_change', id: 'a', timestamp: iso(t), model: 'anthropic/claude-opus-5-5' },
+    { type: 'custom', customType: 'date-cwd-reminder', id: 'b', timestamp: iso(t + 100), data: { reminder: 'r'.repeat(40) } },
+    { type: 'message', id: 'c', timestamp: iso(t + 100), message: { role: 'user', content: [{ type: 'text', text: 'Any open PRs? See pr#9.' }] } },
+    { type: 'message', id: 'd', timestamp: iso(t + 1000), message: { role: 'assistant', model: 'claude-opus-5-5', responseId: 'r1', usage: usage(4, 1000, 2000, 60), content: [{ type: 'thinking', thinking: 'hm' }, { type: 'toolCall', id: 'tc1', name: 'bash', arguments: { command: 'gh pr checkout 9' } }] } },
+    // The same reply written again: must count once.
+    { type: 'message', id: 'e', timestamp: iso(t + 1000), message: { role: 'assistant', model: 'claude-opus-5-5', responseId: 'r1', usage: usage(4, 1000, 2000, 60), content: [{ type: 'toolCall', id: 'tc1', name: 'bash', arguments: { command: 'gh pr checkout 9' } }] } },
+    { type: 'message', id: 'f', timestamp: iso(t + 1500), message: { role: 'toolResult', toolCallId: 'tc1', toolName: 'bash', content: [{ type: 'text', text: 'x'.repeat(200) }] } },
+    // omp's own side call (a job caption): not counted.
+    { type: 'model_usage', id: 'g', timestamp: iso(t + 1600), purpose: 'job-caption', model: 'claude-opus-5-5', usage: usage(576, 0, 0, 28) },
+    { type: 'message', id: 'h', timestamp: iso(t + 2000), message: { role: 'assistant', model: 'claude-opus-5-5', responseId: 'r2', usage: usage(0, 0, 3100, 40), content: [{ type: 'text', text: 'Nothing to do. NO_REPLY' }] } }
+  ]
+  const dir = path.join(home, '.omp', 'agent', 'sessions', '-.orca-bots-shifty')
+  fs.mkdirSync(path.join(dir, '2026-12-09T04-23-26-429Z_s-omp'), { recursive: true })
+  fs.writeFileSync(path.join(dir, '2026-12-09T04-23-26-429Z_s-omp.jsonl'), lines.map((x) => JSON.stringify(x)).join('\n') + '\n')
+  // The session's side folder holds a change log: not a transcript.
+  fs.writeFileSync(path.join(dir, '2026-12-09T04-23-26-429Z_s-omp', 'changes.jsonl'), JSON.stringify({ type: 'change', at: t, tool: 'write' }) + '\n')
+  // Another working folder's sessions: not a bot.
+  fs.mkdirSync(path.join(home, '.omp', 'agent', 'sessions', '-tmp'), { recursive: true })
+  fs.writeFileSync(path.join(home, '.omp', 'agent', 'sessions', '-tmp', 'x.jsonl'), lines.map((x) => JSON.stringify(x)).join('\n') + '\n')
+}

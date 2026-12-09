@@ -1,5 +1,5 @@
 // The plugin's worker: scans the bots' transcripts on this machine and answers the panel.
-// It reads files (Claude Code and Codex transcripts, each project's factory run log, board and artifact store) and
+// It reads files (Claude Code, Codex and omp transcripts, each project's factory run log, board and artifact store) and
 // writes its own cache in ~/.orca/state/bot-metrics. The one write outside that: when the owner deletes artifacts,
 // a delete line in the store's index and the files moved to the Trash. It sends nothing anywhere.
 import { execFile } from 'node:child_process'

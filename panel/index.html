@@ -784,7 +784,7 @@
       if (S.err) return '<button class="btn" data-act="refresh">Try again</button>'
       return `<div class="pn"><div class="bd"><div class="mu">Reading the bots' transcripts… the first scan takes a few seconds.</div><div class="skel"></div><div class="skel" style="width:78%"></div><div class="skel" style="width:56%"></div></div></div>`
     }
-    if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.</p>`))
+    if (!d.totals.sessions && S.view !== 'notes') return panel('No runs', 'var(--mu)', empty('No bot runs found', `<p>Bot Metrics reads Claude Code transcripts in <code>~/.claude/projects/*--orca-bots-*</code> and Codex and omp sessions started in <code>~/.orca/bots/&lt;bot&gt;</code>. Run a bot, then refresh.</p>`))
     switch (S.view) {
       case 'optimize': return optimizeView(d)
       case 'where': return whereView(d)

@@ -3,7 +3,7 @@
   "id": "bot-metrics",
   "name": "Bot Metrics",
   "version": "0.5.1",
-  "description": "See where your agents' tokens go: start-up context, tool output, re-reads and runs that found no work, per bot, station, PR and run, with a replay of every model call, a milestone board and one place for everything the bots made. Reads Claude Code and Codex transcripts on this machine; sends nothing anywhere.",
+  "description": "See where your agents' tokens go: start-up context, tool output, re-reads and runs that found no work, per bot, station, PR and run, with a replay of every model call, a milestone board and one place for everything the bots made. Reads Claude Code, Codex and omp transcripts on this machine; sends nothing anywhere.",
   "license": "MIT",
   "repository": "https://github.com/ngoclinh93qt/orca-bot-metrics",
   "cover": {
