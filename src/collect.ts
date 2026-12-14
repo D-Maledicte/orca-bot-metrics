@@ -46,11 +46,38 @@ export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 const CACHE_FILE = path.join(STATE_DIR, `cache-v${CACHE_VERSION}.json`)
 const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big Head' }
 
-/** A bot's display name from its folder; a bot from another host is `<folder>@<host>` and shows the host. */
+// Names from each bot's bot.json, by bot id (`<folder>`, or `<folder>@<host>` for a bot of another home).
+const botNames = new Map<string, string>()
+
+/** Reads the `name` of every `<home>/.orca/bots/<folder>/bot.json`; a missing or broken file keeps the folder name. */
+export function readBotNames(home: string, host = ''): void {
+  const dir = path.join(home, '.orca', 'bots')
+  let folders: string[] = []
+  try {
+    folders = fs.readdirSync(dir)
+  } catch {
+    return
+  }
+  for (const f of folders) {
+    try {
+      const name = JSON.parse(fs.readFileSync(path.join(dir, f, 'bot.json'), 'utf8'))?.name
+      if (typeof name === 'string' && name.trim()) botNames.set(host ? `${f}@${host}` : f, name.trim().slice(0, 60))
+    } catch {
+      /* no bot.json */
+    }
+  }
+}
+
+/**
+ * A bot's display name: the name in its bot.json, else one made from its folder. A bot from another host is
+ * `<folder>@<host>` and shows the host.
+ */
 export function botName(folder: string): string {
+  const named = botNames.get(folder)
   const at = folder.indexOf('@')
-  if (at > 0) return `${botName(folder.slice(0, at))} (${folder.slice(at + 1)})`
-  return BOT_NAMES[folder] ?? folder.charAt(0).toUpperCase() + folder.slice(1)
+  const own = (f: string) => BOT_NAMES[f] ?? f.charAt(0).toUpperCase() + f.slice(1)
+  if (at > 0) return `${named ?? own(folder.slice(0, at))} (${folder.slice(at + 1)})`
+  return named ?? own(folder)
 }
 export function total(t: Tok): number {
   return t.inp + t.cw + t.cr + t.out
@@ -531,9 +558,12 @@ export async function scan(
   const since = started - days * 86_400_000
   const cache = home === HOME ? loadCache() : { v: CACHE_VERSION, files: {} }
   const files = sources(home, '', since)
+  botNames.clear()
+  readBotNames(home)
   for (const r of extra ?? (home === HOME && !process.env.BOT_METRICS_HOME ? await extraRoots() : [])) {
     await new Promise((resolve) => setImmediate(resolve)) // listing another home can be slow: let the worker answer meanwhile
     files.push(...sources(r.home, r.host, since))
+    readBotNames(r.home, r.host)
   }
 
   const next: Cache = { v: CACHE_VERSION, files: {} }

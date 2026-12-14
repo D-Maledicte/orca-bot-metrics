@@ -265,6 +265,31 @@ test('counts the bots of another home (a WSL distro) under their own host, never
   }
 })
 
+test("shows a bot's name from its bot.json, here and in another home, and falls back to the folder", async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  const { home: other } = makeHome(now)
+  const bot = (h: string, folder: string, json: string) => {
+    fs.mkdirSync(path.join(h, '.orca', 'bots', folder), { recursive: true })
+    fs.writeFileSync(path.join(h, '.orca', 'bots', folder, 'bot.json'), json)
+  }
+  try {
+    bot(home, 'gilfoyle', JSON.stringify({ id: 'gilfoyle', name: 'Demo Reviewer' }))
+    bot(home, 'big-head', '{ not json')
+    bot(other, 'gilfoyle', JSON.stringify({ name: 'Demo Bot' }))
+    bot(other, 'big-head', JSON.stringify({ name: '' }))
+    const { sessions } = await scan(30, home, undefined, [{ home: other, host: 'Ubuntu' }])
+    assert.deepEqual([...new Set(sessions.map((s) => botName(s.bot)))].sort(), ['Big Head', 'Big Head (Ubuntu)', 'Demo Bot (Ubuntu)', 'Demo Reviewer'])
+    const s = build({ sessions, runs: {}, days: 7, now, markers: [], scan: null, scanning: false })
+    assert.deepEqual(s.byBot.map((g) => g.key).sort(), ['Big Head', 'Big Head (Ubuntu)', 'Demo Bot (Ubuntu)', 'Demo Reviewer'])
+    // A broken or empty bot.json, or none, keeps the name made from the folder.
+    assert.equal(botName('demo-bot'), 'Demo-bot')
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+    fs.rmSync(other, { recursive: true, force: true })
+  }
+})
+
 test('reads running WSL distros from wsl.exe output and extra homes from the environment', async () => {
   const utf16 = Buffer.from('\uFEFFUbuntu\r\nDebian\r\n', 'utf16le')
   assert.deepEqual(parseWslList(utf16), ['Ubuntu', 'Debian'])
