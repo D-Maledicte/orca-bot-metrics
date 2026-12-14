@@ -117,7 +117,8 @@ const KIND_LABEL: Record<string, string> = {
   'station:navigator': 'Navigator',
   'station:security': 'Security',
   'station:nhip': 'Nhịp alarm',
-  chat: 'Chat / handoff'
+  chat: 'Chat / handoff',
+  lookaround: 'Look around'
 }
 export function kindLabel(kind: string): string {
   return KIND_LABEL[kind] ?? kind.replace(/^station:/, '')
@@ -292,6 +293,8 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   let compactions = 0
   let startupSum = 0
   let noreplyTokens = 0
+  let lookTokens = 0
+  let lookRuns = 0
   let longTail = 0
   let longRuns = 0
   const who = new Map<string, Map<string, number>>()
@@ -330,7 +333,9 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     credit('thinking', pick((c, k) => (c === 'Own earlier output' || c === 'Output') && k === 'Thinking'))
     credit('compact', pick((c) => c === 'Compacted summary'))
     for (const [k, v] of mine) if (k.startsWith('File reads|')) credit('file:' + k.slice(11), v[1])
-    if (s.noreply) credit('noreply', got)
+    // Empty runs: a station or chat that found no work can get a precheck; Orca's Look around sweep is a bot setting instead.
+    if (s.noreply && s.kind === 'lookaround') credit('lookaround', got)
+    else if (s.noreply) credit('noreply', got)
     n++
     calls += s.rows.reduce((a, r) => a + (r.day >= fromDay && r.day <= toDay ? r.calls : 0), 0)
     compactions += s.compactions
@@ -339,7 +344,8 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     b.sum += s.startup
     b.n++
     bots.set(botName(s.bot), b)
-    if (s.noreply) noreplyTokens += got
+    if (s.noreply && s.kind === 'lookaround') ((lookTokens += got), lookRuns++)
+    else if (s.noreply) noreplyTokens += got
     // Long runs: what calls past the 60th paid above the run's start-up context.
     if (s.steps.length > 60) {
       longRuns++
@@ -446,8 +452,11 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
     detail: `${compactions} compactions; each summary is then re-read by every later call (${p0(compact / total)} of all tokens).`,
     steps: ['A run that compacts is doing too much: split the work into separate runs.', 'Start a fresh run with a short hand-off note instead of continuing past the limit.'] })
   if (noreplyTokens) add({ id: 'noreply', cat: 'Startup context', now: noreplyTokens, save: noreplyTokens * 0.9, effort: 'quick', title: 'Check for work before starting a model',
-    detail: `Runs that ended with NO_REPLY found no work but still loaded their whole start-up context${names('noreply', 's') ? '. Most are ' + names('noreply', 's') : ''}.`,
+    detail: `Runs that ended with NO_REPLY and changed nothing (no edits, commits, comments or stage changes) found no work but still loaded their whole start-up context${names('noreply', 's') ? '. Most are ' + names('noreply', 's') : ''}.`,
     steps: ['Add a script precheck to those stations that exits before the model starts when there is nothing to do.', 'Run them less often, or only when their queue changes.'] })
+  if (lookTokens) add({ id: 'lookaround', cat: 'Startup context', now: lookTokens, save: lookTokens * 0.9, effort: 'quick', title: 'Turn down Look around',
+    detail: `${lookRuns} Look around runs (Orca's Suggestions sweep) found nothing to suggest but still loaded their whole start-up context${names('lookaround', 'b') ? '. Most are ' + names('lookaround', 'b') : ''}. A precheck cannot help here: it is a bot setting.`,
+    steps: ['In each bot\'s settings, turn Look around off, or run it less often.', 'Keep it on only for the bots whose suggestions you act on.'] })
   return {
     total, calls, sessions: n, startupAvg, rereadShare: total ? 1 - fresh / total : 0, compactions,
     cats, files: files.slice(0, 15), startupByBot, insights: ins.sort((a, b) => b.save - a.save), filter

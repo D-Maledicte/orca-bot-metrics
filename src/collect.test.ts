@@ -3,7 +3,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { commandWord } from './attrib'
-import { readRuns, scan, type Session } from './collect'
+import { readRuns, scan, writes, type Session } from './collect'
 import { makeHome } from './fixture'
 import { build } from './summary'
 
@@ -177,4 +177,64 @@ test('names a shell command by its program, after any cd', () => {
   assert.equal(commandWord('/usr/bin/grep -n x f'), 'grep')
   assert.equal(commandWord('$(git rev-parse --show-toplevel)/x.sh'), 'script')
   assert.equal(commandWord('cd /x'), 'cd')
+})
+
+// "No work" means ended with NO_REPLY and changed nothing: a run that reports and then says NO_REPLY did work.
+test('writes(): edits, commits, pushes, issue and PR writes, messages and stage changes count; reads do not', () => {
+  for (const [name, cmd] of [['Edit', ''], ['apply_patch', ''], ['Bash', 'cd /x && git push origin HEAD:refs/heads/f'], ['Bash', 'gh pr comment 7 --body-file r.md'],
+    ['Bash', 'gh api repos/o/r/issues/7/labels -X POST -f labels[]=x'], ['Bash', '$STATE/bin/stage.sh pr 7 check'], ['Bash', 'orca orchestration send --to bot:Monica'],
+    ['exec', "text((await tools.exec_command({cmd:'git commit -qm x'})).output)"]] as const) assert.equal(writes(name, cmd), true, `${name} ${cmd}`)
+  for (const cmd of ['gh pr view 7 --json body', 'git fetch -q origin', 'git log --oneline -5', 'gh api repos/o/r/pulls/7', 'grep -n stage.sh_x README', 'factory/bin/lease.sh done k:1'])
+    assert.equal(writes('Bash', cmd), false, cmd)
+})
+
+function editClaude(home: string, edit: (lines: any[]) => void): void {
+  const f = path.join(home, '.claude', 'projects', '-Users-x--orca-bots-gilfoyle', 's-claude.jsonl')
+  const lines = fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+  edit(lines)
+  fs.writeFileSync(f, lines.map((x) => JSON.stringify(x)).join('\n') + '\n')
+}
+
+test('a run that ends with NO_REPLY after writing is not counted as empty; one that only read is', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  try {
+    // The review run ends with NO_REPLY after its verdict.sh (a write): it did work.
+    editClaude(home, (l) => { l[l.length - 1].message.content[1].text = 'Posted the review. NO_REPLY' })
+    let c = (await scan(30, home)).sessions.find((s) => s.prov === 'claude')!
+    assert.equal(c.noreply, false)
+    // Only reads before NO_REPLY: empty.
+    editClaude(home, (l) => {
+      l[1].message.content[0].input.command = 'gh pr view 7'
+      l[l.length - 1].message.content[0].input.command = 'git fetch -q origin'
+    })
+    c = (await scan(30, home)).sessions.find((s) => s.prov === 'claude')!
+    assert.equal(c.noreply, true)
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test("Orca's Look around runs are their own kind, with their own Optimize item instead of a precheck", async () => {
+  const now = Date.now()
+  const { home, project } = makeHome(now)
+  try {
+    editClaude(home, (l) => {
+      l[0].message.content = 'Look around: find what is waiting on your owner and suggest up to 5 next steps.'
+      l[1].message.content[0].input.command = 'gh issue list'
+      l[l.length - 1].message.content = [{ type: 'text', text: 'Nothing new. NO_REPLY' }]
+    })
+    const { sessions } = await scan(30, home)
+    const c = sessions.find((s) => s.prov === 'claude')!
+    assert.deepEqual([c.kind, c.noreply], ['lookaround', true])
+    const s = build({ sessions, runs: { demo: readRuns(project) }, days: 7, now, markers: [], scan: null, scanning: false })
+    assert.ok(s.byKind.some((g) => g.key === 'Look around'))
+    const look = s.where.insights.find((i: any) => i.id === 'lookaround')
+    assert.ok(look && look.now === 12400 && look.effort === 'quick')
+    // The precheck item only covers the Codex QA station run now.
+    const pre = s.where.insights.find((i: any) => i.id === 'noreply')
+    assert.ok(pre && pre.now === 6570)
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
 })

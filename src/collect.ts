@@ -39,7 +39,7 @@ export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
-const CACHE_VERSION = 5
+const CACHE_VERSION = 6
 export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 const CACHE_FILE = path.join(STATE_DIR, 'cache.json')
 const BOT_NAMES: Record<string, string> = { monicai: 'Monica', 'big-head': 'Big Head' }
@@ -63,7 +63,19 @@ const STATION_RE = /Project: (\S+) \((\/[^,)]+|[A-Za-z]:[\\/][^,)]+),.*?Station:
 const WS_RE = /[\\/](bot-[a-z-]+-\d{8}T\d{6}(?:-\d+-\d+)?)(?![\w-])/
 const PR_RES = [/verdict\.sh (\d{1,5}) /g, /pull\/(\d{1,5})/g, /\bPR=(\d{1,5})\b/g, /pr checkout "?(\d{1,5})/g, /pr#(\d{1,5})/g]
 
+// A run "found no work" only when it ended with NO_REPLY and changed nothing on the way: no file edits, commits, pushes,
+// issue/PR writes, messages or stage changes. Runs that report and then end with NO_REPLY (review, QA, triage) did work.
+const WRITE_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit', 'apply_patch'])
+const WRITE_RE = /\b(?:git\s+(?:commit|push|merge|rebase|tag)\b|gh\s+(?:issue|pr)\s+(?:create|comment|edit|close|reopen|merge|review|ready|lock)\b|gh\s+(?:label|release)\s+(?:create|edit|delete|upload)\b|gh\s+api\b[^|;&]*(?:-X|--method)\s*(?:POST|PATCH|PUT|DELETE)\b|orca\s+(?:bot\s+(?:reply|item)|orchestration\s+send)\b|(?:verdict|stage|label|open-pr|ship|escalate|gate)\.sh\b)/
+/** Whether one tool call changes something outside the run's own context. */
+export function writes(name: string, input: string): boolean {
+  return WRITE_TOOLS.has(name) || WRITE_RE.test(input)
+}
+// The first message of Orca's own "Look around" sweep (the bot's Suggestions setting), not a station or a chat.
+const LOOK_AROUND = 'Look around: find what is waiting on your owner'
+
 function classify(first: string): { kind: string; project: string; projectPath: string } {
+  if (first.includes(LOOK_AROUND)) return { kind: 'lookaround', project: '', projectPath: '' }
   const m = STATION_RE.exec(first)
   if (m) return { kind: 'station:' + m[3], project: m[1], projectPath: m[2] }
   const n = /Nhịp alarm run \((\S+)\)/.exec(first) ?? /Lượt báo động của Nhịp \((\S+)\)/.exec(first)
@@ -137,6 +149,7 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
   let first: string | null = null
   let id = path.basename(file, '.jsonl')
   let last = ''
+  let wrote = false
   let ws = ''
   let t0 = 0
   let t1 = 0
@@ -187,6 +200,7 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
         if (b?.type === 'text' && typeof b.text === 'string') last = b.text
         else if (b?.type === 'tool_use') {
           tools.set(b.id, [b.name, b.input ?? {}])
+          if (!wrote) wrote = writes(String(b.name ?? ''), typeof b.input?.command === 'string' ? b.input.command : '')
           countPrs(JSON.stringify(b.input ?? '').slice(0, 4000), votes)
         }
       }
@@ -215,7 +229,7 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
   }
   const cl = classify(first ?? '')
   return {
-    id, bot, prov: 'claude', ...cl, rows: [...rows.values()], noreply: last.slice(-200).includes('NO_REPLY'),
+    id, bot, prov: 'claude', ...cl, rows: [...rows.values()], noreply: !wrote && last.slice(-200).includes('NO_REPLY'),
     t0, t1, ws, pr: topVote(votes), sub: file.includes('/subagents/'), ...at.finish(dayOf)
   }
 }
@@ -247,6 +261,7 @@ async function readCodex(file: string): Promise<Session | null> {
   let model = '?'
   let first: string | null = null
   let last = ''
+  let wrote = false
   let ws = ''
   let t0 = 0
   let t1 = 0
@@ -319,6 +334,7 @@ async function readCodex(file: string): Promise<Session | null> {
         const input = String(p.input ?? p.arguments ?? '')
         own['Tool calls'] += input.length
         calls.set(p.call_id, codexKey(String(p.name ?? ''), input))
+        if (!wrote) wrote = writes(String(p.name ?? ''), input.length < 20_000 ? input : input.slice(0, 20_000))
         if (input.length < 20_000) countPrs(input, votes)
         break
       }
@@ -338,7 +354,7 @@ async function readCodex(file: string): Promise<Session | null> {
         else if (p.role === 'user') {
           if (first === null) {
             const text = (p.content ?? []).map((c: any) => c?.text ?? '').join(' ')
-            if (text.includes('Station:') || text.includes('Nhịp')) first = text
+            if (text.includes('Station:') || text.includes('Nhịp') || text.includes(LOOK_AROUND)) first = text
           }
           at.add('Prompts', 'Messages', size)
         } else at.add('Harness lists', 'Developer notes', size)
@@ -351,7 +367,7 @@ async function readCodex(file: string): Promise<Session | null> {
   }
   if (!rows.size) return null
   const c = classify(first ?? '')
-  return { id, bot, prov: 'codex', ...c, rows: [...rows.values()], noreply: last.slice(-200).includes('NO_REPLY'), t0, t1, ws, pr: topVote(votes), sub: false, ...at.finish(dayOf) }
+  return { id, bot, prov: 'codex', ...c, rows: [...rows.values()], noreply: !wrote && last.slice(-200).includes('NO_REPLY'), t0, t1, ws, pr: topVote(votes), sub: false, ...at.finish(dayOf) }
 }
 
 function walk(dir: string, out: string[], sinceMs: number): void {

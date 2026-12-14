@@ -19,7 +19,7 @@ export function runPlace(kind: string): string {
   if (st === 'qa' || st === 'qa-mouse') return 'QA'
   if (st === 'shipper') return 'Ship'
   if (st === 'navigator' || st === 'architect' || st === 'designer') return 'Plan'
-  if (kind === 'chat') return 'Chat'
+  if (kind === 'chat' || kind === 'lookaround') return 'Chat'
   return 'Ops' // scheduler alarms, medic, improver, marketing, security
 }
 

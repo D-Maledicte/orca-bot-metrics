@@ -44,14 +44,17 @@ Check a log with `node spec/bot-run-log/check.mjs <runs.jsonl>`.
 ## Usage
 
 Tokens, calls, how much was re-reading, start-up context per run and runs that found no work, a
-timeline of tokens and calls, and the top bots, models and runs.
+timeline of tokens and calls, and the top bots, models and runs. A run "found no work" when it ended
+with `NO_REPLY` and changed nothing on the way (no edits, commits, pushes, issue or PR writes, messages
+or stage changes); a run that reports and then ends with `NO_REPLY` did work. Orca's own Look around
+runs are their own kind.
 
 <img src="docs/images/usage.jpg" alt="Usage view" width="100%">
 
 ## Optimize
 
 Saving ideas ranked by the tokens they would save, worked out from the numbers above: runs that
-found no work, long runs, start-up context, file dumps, tool lists, compactions, thinking, GitHub
+found no work, Look around runs, long runs, start-up context, file dumps, tool lists, compactions, thinking, GitHub
 output. Each idea shows how hard it is to fix, the bots and stations that pay for it, and the steps
 to take. Click a bot to see only its ideas. **Did it work?** compares tokens per run in the 3 days
 before and after each change you note.
