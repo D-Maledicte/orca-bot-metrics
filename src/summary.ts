@@ -100,7 +100,7 @@ export type Summary = {
   series: Series
   cats: readonly string[]
   markers: Marker[]
-  scan: { files: number; reused: number; ms: number } | null
+  scan: { files: number; reused: number; ms: number; total?: number } | null // total: while scanning, files to read
   scanning: boolean
 }
 

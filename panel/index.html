@@ -478,18 +478,20 @@
     return o.plugin && o.plugin.request ? o.plugin.request(name, input, { timeoutMs }) : o.host.call('plugin.request', { name, input, timeoutMs }).then((r) => r.output)
   }
   const errText = (e) => (e && (e.code ? e.code + ': ' : '') + (e.message || e)) || 'Could not read the numbers.'
-  async function load(refresh) {
-    S.loading = true
-    S.err = ''
-    render()
+  let poll = 0
+  async function load(refresh, quiet) {
+    clearTimeout(poll)
+    if (!quiet) { S.loading = true; S.err = ''; render() }
     try {
       S.data = await call('metrics.get', { days: S.days, refresh: !!refresh, filter: S.filter }, 180000)
-      S.anim = true
+      S.anim = !quiet
     } catch (e) {
       S.err = errText(e)
     }
     S.loading = false
-    render()
+    // A scan still running (the first one can take minutes): show what is read so far and ask again.
+    if (S.data && S.data.scanning) poll = setTimeout(() => load(false, true), 2000)
+    if (!quiet || !(['canvas', 'board', 'files'].includes(S.view) || S.sess)) render()
   }
   async function loadCanvas(refresh, quiet) {
     if (!quiet) { C.loading = true; render() }
@@ -761,7 +763,7 @@
   function shell() {
     const chips = Object.entries(S.filter).filter(([, v]) => v).map(([k, v]) =>
       `<span class="chip">${k === 'kind' ? 'Station' : k === 'bot' ? 'Bot' : 'Project'} <b>${esc(v)}</b><button data-act="unfilter" data-k="${k}" title="Clear">✕</button></span>`).join('')
-    const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.view === 'files' ? A.loading : S.loading
+    const busy = S.view === 'canvas' ? C.loading : S.view === 'board' ? B.loading : S.view === 'files' ? A.loading : S.loading || !!(S.data && S.data.scanning)
     const period = S.view === 'board' || S.view === 'files' ? '' : S.view === 'canvas'
       ? `<div class="seg">${[[6, '6H'], [24, '24H'], [72, '3D'], [168, '7D']].map(([h, l]) => `<button data-act="hours" data-h="${h}" class="${C.hours === h ? 'on' : ''}">${l}</button>`).join('')}</div>`
       : `<div class="seg">${[[1, '24 Hours'], [7, '7 Days'], [14, '14 Days']].map(([d, l]) => `<button data-act="days" data-d="${d}" class="${S.days === d ? 'on' : ''}">${l}</button>`).join('')}</div>`
@@ -771,7 +773,7 @@
           <button class="ib ${busy ? 'spin' : ''}" data-act="refresh" data-tip="Read the transcripts again (⇧R)">${ICON.refresh}</button></div>
         <div class="tabs">${VIEWS.map(([k, l]) => `<button data-act="view" data-v="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>
         <div class="scroll ${S.anim ? 'anim' : ''}" id="scroll">${S.err ? `<div class="err">${esc(S.err)}</div>` : ''}${body()}</div>
-        <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
+        <div class="foot"><span class="pill">● LOCAL</span><span class="mono">${S.data && S.data.scanning ? `Scanning… ${S.data.scan ? `${S.data.scan.files} of ${S.data.scan.total} transcripts` : 'listing transcripts'}` : S.data && S.data.scan ? `${esc(S.data.from)} – ${esc(S.data.to)} · ${S.data.scan.files} transcripts · ${(S.data.scan.ms / 1000).toFixed(1)}s` : 'tokens only · nothing leaves this machine'}</span>
           <span class="keys-hint"><span><kbd>1-3</kbd>period</span><span><kbd>u</kbd>usage</span><span><kbd>o</kbd>optimize</span><span><kbd>w</kbd>where</span><span><kbd>c</kbd>canvas</span><span><kbd>m</kbd>milestones</span><span><kbd>a</kbd>artifacts</span><span><kbd>r</kbd>runs</span><span><kbd>p</kbd>PRs</span><span><kbd>⇧R</kbd>refresh</span></span></div>
       </div>`
   }

@@ -51,8 +51,9 @@ Click the gauge icon in Orca's right sidebar, or:
 orca plugin open ngoclinh93qt.bot-metrics --panel bot-metrics
 ```
 
-The first scan takes a few seconds. After that, only changed files are read again, using the cache in
-`~/.orca/state/bot-metrics/cache.json`.
+The first scan takes a few seconds (a few minutes with large WSL homes; the panel shows what it has read so far
+meanwhile). After that, only changed files are read again, using the cache in
+`~/.orca/state/bot-metrics/cache-v<N>.json`.
 
 | Key | View |
 |---|---|
