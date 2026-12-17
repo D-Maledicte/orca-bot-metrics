@@ -54,8 +54,8 @@ runs are their own kind.
 ## Optimize
 
 Saving ideas ranked by the tokens they would save, worked out from the numbers above: runs that
-found no work, Look around runs, long runs, start-up context, file dumps, tool lists, compactions, thinking, GitHub
-output. Each idea shows how hard it is to fix, the bots and stations that pay for it, and the steps
+found no work, Look around runs, long runs, long pauses, start-up context, file dumps, tool lists, compactions,
+thinking, GitHub output. Each idea shows how hard it is to fix, the bots and stations that pay for it, and the steps
 to take. Click a bot to see only its ideas. **Did it work?** compares tokens per run in the 3 days
 before and after each change you note.
 
@@ -67,6 +67,11 @@ Every category (start-up context, shell output, harness lists, own earlier outpu
 reads, compacted summaries, output) with what it holds: which commands (`sed`, `gh pr`, `git log`…),
 which files, which lists. **Paid ×** is how many times a block was paid for after its first read.
 Each savings idea shows what that part costs now and a rough saving.
+
+**Cold resumes** sit under the table: calls that came back after a pause longer than the prompt cache lives (a long
+build, a model limit, a wait on QA) and had to write the context they already had to the cache again. Those tokens are
+already in the categories above; the pause changes how they are billed (a cache write costs 12 or more times a cache
+read on Claude). Optimize turns them into **Start a fresh run after a long pause**, with the bots and stations that pay.
 
 <img src="docs/images/where.jpg" alt="Where tokens go" width="100%">
 
@@ -111,7 +116,8 @@ It reads `<project>/.git/factory/artifacts/`, an open format kept in this repo,
 ## Replay one run
 
 Pick a run and play it call by call: each bar is one model call, its height the context it re-read,
-coloured by what that context held. Hover a call to see what it added; dashed lines are compactions.
+coloured by what that context held. Hover a call to see what it added; dashed lines are compactions and blue lines
+are cold resumes, with how long the run had waited and how much it wrote again.
 
 <img src="docs/images/replay.jpg" alt="Run replay" width="100%">
 
@@ -129,7 +135,11 @@ For each run, per model call: context = input + cache writes + cache reads.
 - A block stays in the context, so every later call pays for it again, until a compaction (the
   context shrinks by more than 2,000 tokens) replaces everything with a summary.
 - Each call's cost is spread over the blocks in proportion, so the parts add up exactly to the
-  measured total. Side tasks (subagent lines inside a transcript) and `<synthetic>` replies are skipped.
+  measured total.
+- A call is a **cold resume** when it came at least 5 minutes after the previous one (the shortest cache lifetime)
+  and the part of its context not read from the cache, minus what is new since that call, is at least half of the
+  previous context (and 2,000 tokens or more). Writing it again is the evidence, so a run on the 1-hour cache that
+  waits 10 minutes is not marked. Claude's cache reads and Codex's cached input give the cached part. Side tasks (subagent lines inside a transcript) and `<synthetic>` replies are skipped.
 
 Savings are rough estimates (for example "half of the sed/cat output"), meant to rank where to look.
 
@@ -185,7 +195,7 @@ orca plugin open local.bot-metrics --panel bot-metrics
 
 Proposals open for discussion. Comment on the issue before starting a PR.
 
-- [ ] [Show what a long pause costs (cache re-writes after idle)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/12)
+- [x] [Show what a long pause costs (cache re-writes after idle)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/12)
 - [ ] [A weekly token budget with a forecast](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/13)
 - [ ] [Show limit hits and what wakes up at the reset](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/14)
 - [ ] [Read the factory's changelog as Notes for Did it work?](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/15)

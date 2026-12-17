@@ -34,6 +34,12 @@ const CAT_INDEX = new Map<string, number>(CATS.map((c, i) => [c, i]))
 
 const COMPACT_DROP = 2000
 const MAX_STEPS = 1500
+// A cold resume: the call came after a pause of at least COLD_GAP_MS (the shortest prompt cache lifetime, 5 minutes)
+// and had to write most of the context it already had to the cache again. Writing it again, not the pause alone, is
+// the evidence, so a run on the 1-hour cache that pauses for 10 minutes is not marked: its context is still read.
+export const COLD_GAP_MS = 5 * 60_000
+export const COLD_SHARE = 0.5
+export const COLD_MIN = 2000
 
 /** A tool's category from its name (Claude Code tool names; Codex shell calls count as Bash). */
 export function toolCat(name: string): Cat {
@@ -122,13 +128,26 @@ export function emptyOwn(): Own {
   return { 'Tool calls': 0, Thinking: 0, Replies: 0 }
 }
 
-/** One model call in the replay: context size, output, and the blocks that call added. */
-export type Step = { t: number; ctx: number; out: number; seg?: 1; add: [number, string, number][] }
+/**
+ * One model call in the replay: context size, output, and the blocks that call added. `cold` is set on a cold resume:
+ * the tokens of the earlier context that this call wrote to the cache again (see COLD_GAP_MS).
+ */
+export type Step = { t: number; ctx: number; out: number; seg?: 1; cold?: number; add: [number, string, number][] }
 /** Per day: `cat|key` → [first read, total]. */
 export type Breakdown = Record<string, Record<string, [number, number]>>
 
 type Item = { cat: Cat; key: string; size: number }
-type Call = { ms: number; ctx: number; out: number; own: Own; add: Item[] }
+type Call = { ms: number; ctx: number; out: number; cached: number; own: Own; add: Item[] }
+
+/**
+ * Tokens of the earlier context that a call wrote again after a pause, or 0. `cached` is the part of the call's context
+ * read from the cache; what was not read and is not new since the previous call was in the context already.
+ */
+export function coldRewrite(prev: { ms: number; ctx: number }, cur: { ms: number; ctx: number; cached: number }): number {
+  if (cur.ms - prev.ms < COLD_GAP_MS) return 0
+  const again = cur.ctx - cur.cached - Math.max(0, cur.ctx - prev.ctx)
+  return again >= COLD_MIN && again >= prev.ctx * COLD_SHARE ? again : 0
+}
 
 export class Attributor {
   private pending: Item[] = []
@@ -138,9 +157,9 @@ export class Attributor {
   add(cat: Cat, key: string, size: number): void {
     if (size > 0) this.pending.push({ cat, key, size })
   }
-  /** A model call. The blocks added since the previous call are its additions. */
-  call(ms: number, ctx: number, out: number, own: Own): void {
-    this.calls.push({ ms, ctx, out, own, add: this.pending })
+  /** A model call. The blocks added since the previous call are its additions. `cached`: the part read from the cache. */
+  call(ms: number, ctx: number, out: number, own: Own, cached: number = ctx): void {
+    this.calls.push({ ms, ctx, out, cached, own, add: this.pending })
     this.pending = []
   }
   /** The last call's output grew (Claude writes a reply in several lines). */
@@ -218,6 +237,8 @@ export class Attributor {
         add.sort((a, b) => b[2] - a[2])
         const s: Step = { t: cl.ms, ctx: cl.ctx, out: cl.out, add: add.slice(0, 8) }
         if (seg) s.seg = 1
+        const cold = seg ? 0 : coldRewrite(calls[i - 1], cl)
+        if (cold) s.cold = cold
         steps.push(s)
       }
     }

@@ -939,7 +939,7 @@
     const [lab, col] = EFF[i.effort || 'medium']
     const bots = (i.bots || []).slice(0, 4).map(([b, v]) => `<span class="who" data-act="filter" data-k="bot" data-v="${esc(b)}" data-tip="${esc(b)} pays ${fmt(v)} of this\nclick to see only ${esc(b)}"><i style="background:${botColor(b)}">${esc(initials(b))}</i>${esc(b)} <b>${fmt(v)}</b></span>`).join('')
     const sts = (i.stations || []).slice(0, 3).map(([k, v]) => `<span class="who st" data-act="filter" data-k="kind" data-v="${esc(k)}" data-tip="station ${esc(k)}: ${fmt(v)}">${esc(k)} <b>${fmt(v)}</b></span>`).join('')
-    const see = i.id === 'noreply' || i.id === 'long' ? `data-act="view" data-v="runs"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
+    const see = i.id === 'noreply' || i.id === 'long' || i.id === 'cold' ? `data-act="view" data-v="runs"` : i.cat ? `data-act="gocat" data-c="${esc(i.cat)}"` : ''
     return `<article class="idea" style="--c:${col}">
       <div class="top"><span class="rank">${String(n + 1).padStart(2, '0')}</span><h3>${esc(i.title)}<div style="margin-top:6px"><span class="eff" style="color:${col}">${lab}</span></div></h3>
         <div class="save"><b>−${fmt(i.save)}</b><span>of ${fmt(i.now)} now · ${p1(pct(i.save, tot))}</span></div></div>
@@ -977,6 +977,8 @@
     let h = panel('Context make-up', 'var(--blu)', `${stack(Object.fromEntries(w.cats.map((c) => [c.cat, c.total])), 20)}
       <div class="legend">${w.cats.filter((c) => c.total > w.total * 0.002).map((c) => `<span data-act="toggle" data-c="${esc(c.cat)}"><i class="sw" style="background:${cc(c.cat)}"></i>${esc(c.cat)}<b>${p1(pct(c.total, w.total))}</b></span>`).join('')}</div>`, `${fmt(w.total)} tokens · ${int(w.calls)} calls`, true)
     h += panel('By category', 'var(--tea)', whereTable(w, 0), 'click a row to see what it holds · Paid × = total ÷ first read')
+    if (w.cold && w.cold.calls) h += panel('Cold resumes', 'var(--blu)', `<p class="bigline"><b>${int(w.cold.calls)}</b> calls in ${int(w.cold.runs)} runs came back after a pause longer than the prompt cache lives (the middle one ${gap(w.cold.gapMedianMs)}) and wrote <b>${fmt(w.cold.tokens)}</b> of context they already had to the cache again, ${p1(pct(w.cold.tokens, w.total))} of all tokens.</p>
+      <p class="mu" style="margin:0 14px 12px;font-size:12px">These tokens are already counted in the categories above; a pause only changes how they are billed: as cache writes instead of cheap cache reads. Replay marks these calls in blue. <button class="linkb" style="margin:0" data-act="view" data-v="runs">See the runs →</button></p>`, 'a pause past the cache lifetime, then most of the context written again')
     if (w.insights.length) h += panel('What to change', 'var(--yel)', savingsTable(w.insights), 'rough estimates, to rank where to look')
     const two = []
     if (w.startupByBot.length) {
@@ -1032,7 +1034,9 @@
         bars += `<rect x="${(i * bw).toFixed(2)}" y="${y.toFixed(2)}" width="${Math.max(0.6, bw - (bw > 3 ? 1 : 0)).toFixed(2)}" height="${h.toFixed(2)}" fill="${cc(c)}" opacity="${i <= S.at ? 0.95 : 0.16}"/>`
       }
       if (st.seg && i > 0) bars += `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H}" stroke="var(--vio)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>`
+      if (st.cold) bars += `<line x1="${i * bw}" x2="${i * bw}" y1="0" y2="${H}" stroke="var(--blu)" stroke-width="2" vector-effect="non-scaling-stroke"/><rect x="${(i * bw).toFixed(2)}" y="0" width="${Math.max(2, bw).toFixed(2)}" height="6" fill="var(--blu)"/>`
     })
+    const colds = steps.filter((x) => x.cold).length
     const cur = S.at >= 0 ? `<line x1="${(S.at + 0.5) * bw}" x2="${(S.at + 0.5) * bw}" y1="0" y2="${H}" stroke="var(--org)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>` : ''
     let paid = 0
     for (let i = 0; i <= S.at && i < n; i++) paid += steps[i].ctx + steps[i].out
@@ -1041,15 +1045,18 @@
     return `<button class="back" data-act="unsession">← All runs</button>
       <div class="kpis">${kpi(botColor(s.bot), 'Run', esc(s.bot), `${esc(s.kind)}${s.pr ? ' · PR #' + s.pr : ''} · ${esc(s.model)}`)}${kpi('var(--org)', 'Run cost', fmt(s.total), `${int(s.calls)} calls · ${fmt(s.total / Math.max(1, s.calls))}/call`)}${kpi('var(--grn)', 'Paid so far', fmt(paid), `call ${S.at + 1} of ${n}`)}${kpi('var(--blu)', 'Context now', fmt(st.ctx), `start-up ${fmt(s.startup)} · max ${fmt(maxCtx)}`)}</div>
       ${panel('Replay · context per call', 'var(--org)', `<div class="rp"><svg id="rp" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${bars}${cur}</svg>
-        <div class="ctl"><button class="play" data-act="play">${S.playing ? '❚❚' : '▶'}</button><span class="mu">Each bar is one model call; its height is the context it re-read${s.compactions ? '; dashed lines are compactions' : ''}. Hover to inspect.</span></div>
-        <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">First ${n} of ${int(s.calls)} calls.</div>` : ''}</div>`, `${dt(s.start)} · ${s.compactions} compactions`, true)}
+        <div class="ctl"><button class="play" data-act="play">${S.playing ? '❚❚' : '▶'}</button><span class="mu">Each bar is one model call; its height is the context it re-read${s.compactions ? '; dashed lines are compactions' : ''}${colds ? '; blue lines are cold resumes, calls after a long pause that wrote their context to the cache again' : ''}. Hover to inspect.</span></div>
+        <div class="callinfo">${callInfo(st, S.at)}</div>${s.stepsCut ? `<div class="mu" style="font-size:11.5px">First ${n} of ${int(s.calls)} calls.</div>` : ''}</div>`, `${dt(s.start)} · ${s.compactions} compactions${colds ? ' · ' + colds + ' cold resume' + (colds > 1 ? 's' : '') : ''}`, true)}
       ${panel('What this run paid for', 'var(--tea)', `<div class="tbl" style="--cols:minmax(160px,1.4fr) 70px 70px"><div class="h"><span>Item</span><span class="num">Read</span><span class="num">Paid</span></div>
         ${keys.map((k) => `<div class="r" style="--w:${pct(k.total, km)}%"><span class="kind" style="font-weight:500"><i class="sw" style="background:${cc(k.cat)}"></i>${esc(k.cat)} ·&nbsp;<b>${esc(k.key)}</b></span><span class="num s">${fmt(k.fresh)}</span><span class="num y">${fmt(k.total)}</span></div>`).join('')}</div>`)}`
   }
+  function gap(ms) { return ms >= 5400000 ? (ms / 3600000).toFixed(1) + ' h' : Math.round(ms / 60000) + ' min' }
   function callInfo(st, i) {
     if (!st) return ''
     const adds = st.add.map(([ci, key, tok]) => { const c = order()[ci]; return `<span><i class="sw" style="background:${cc(c)}"></i>${esc(key === 'context' || key === 'summary' ? c : key)}&nbsp;<span class="mu">+${fmt(tok)}</span></span>` }).join('')
-    return `<b class="mono" style="color:var(--org)">CALL ${i + 1}</b> <span class="mu mono">· ${hm(st.t)} · context ${fmt(st.ctx)} · wrote ${fmt(st.out)}${st.seg && i > 0 ? ' · after compaction' : ''}</span><div class="adds">${adds || '<span class="mu">nothing new since the last call</span>'}</div>`
+    const prev = S.sess && S.sess.steps ? S.sess.steps[i - 1] : null
+    const cold = st.cold ? ` · <span style="color:var(--blu)">cold resume after ${prev ? gap(st.t - prev.t) : 'a pause'}: wrote ${fmt(st.cold)} again</span>` : ''
+    return `<b class="mono" style="color:var(--org)">CALL ${i + 1}</b> <span class="mu mono">· ${hm(st.t)} · context ${fmt(st.ctx)} · wrote ${fmt(st.out)}${st.seg && i > 0 ? ' · after compaction' : ''}${cold}</span><div class="adds">${adds || '<span class="mu">nothing new since the last call</span>'}</div>`
   }
   function playReplay() {
     if (S.playing) return stopReplay()

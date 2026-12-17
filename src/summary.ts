@@ -52,12 +52,16 @@ export type Where = {
   /** Share of all tokens that were a re-read of something already in the context. */
   rereadShare: number
   compactions: number
+  /** Cold resumes: calls after a pause past the cache lifetime that wrote their earlier context to the cache again. */
+  cold: Cold
   cats: CatRow[]
   files: KeyRow[]
   startupByBot: { key: string; avg: number; sessions: number }[]
   insights: Insight[]
   filter: Filter
 }
+/** `tokens`: earlier context written to the cache again; `gapMedianMs`: the middle pause before such a call. */
+export type Cold = { calls: number; runs: number; tokens: number; gapMedianMs: number }
 /** Tokens and calls over time, from each run's per-call series. `step` is the bucket size in ms. */
 export type Series = { step: number; from: number; tokens: number[]; calls: number[]; lastCall: number; live: number }
 export type Filter = { bot?: string; kind?: string; project?: string }
@@ -283,6 +287,7 @@ export function matches(s: Session, f: Filter): boolean {
 const p0 = (x: number) => (x >= 0.1 ? Math.round(x * 100) + '%' : (x * 100).toFixed(1) + '%')
 const LISTS = new Set(['Tool list', 'MCP instructions', 'Skill list'])
 const DUMPS = /^(sed|cat|head|tail|nl|less|bat|awk)$/
+const dur = (ms: number) => (ms >= 5_400_000 ? (ms / 3_600_000).toFixed(1) + ' h' : Math.round(ms / 60_000) + ' min')
 const M = (n: number) => (n >= 1e9 ? (n / 1e9).toFixed(2) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(Math.round(n)))
 
 function where(sessions: Session[], fromDay: string, toDay: string, filter: Filter): Where {
@@ -297,6 +302,11 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   let lookRuns = 0
   let longTail = 0
   let longRuns = 0
+  let coldCalls = 0
+  let coldRuns = 0
+  let coldTokens = 0
+  let coldSave = 0
+  const coldGaps: number[] = []
   const who = new Map<string, Map<string, number>>()
   for (const s of sessions) {
     if (!matches(s, filter)) continue
@@ -357,6 +367,20 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
       m.set('b|' + bot, (m.get('b|' + bot) ?? 0) + tail)
       m.set('s|' + st, (m.get('s|' + st) ?? 0) + tail)
     }
+    // Cold resumes inside the window. A fresh run with a short note would have started near the start-up context.
+    let colds = 0
+    for (let i = 1; i < s.steps.length; i++) {
+      const c = s.steps[i]
+      if (!c.cold) continue
+      const day = dayOf(c.t)
+      if (day < fromDay || day > toDay) continue
+      colds++
+      coldTokens += c.cold
+      coldSave += Math.max(0, c.cold - s.startup)
+      coldGaps.push(c.t - s.steps[i - 1].t)
+      credit('cold', c.cold)
+    }
+    if (colds) ((coldCalls += colds), coldRuns++)
   }
   const byCat = new Map<string, CatRow>()
   const files: KeyRow[] = []
@@ -457,8 +481,12 @@ function where(sessions: Session[], fromDay: string, toDay: string, filter: Filt
   if (lookTokens) add({ id: 'lookaround', cat: 'Startup context', now: lookTokens, save: lookTokens * 0.9, effort: 'quick', title: 'Turn down Look around',
     detail: `${lookRuns} Look around runs (Orca's Suggestions sweep) found nothing to suggest but still loaded their whole start-up context${names('lookaround', 'b') ? '. Most are ' + names('lookaround', 'b') : ''}. A precheck cannot help here: it is a bot setting.`,
     steps: ['In each bot\'s settings, turn Look around off, or run it less often.', 'Keep it on only for the bots whose suggestions you act on.'] })
+  if (coldSave) add({ id: 'cold', cat: '', now: coldTokens, save: coldSave, effort: 'medium', title: 'Start a fresh run after a long pause',
+    detail: `${coldCalls} calls in ${coldRuns} runs came back after a pause longer than the prompt cache lives (the middle one ${dur(median(coldGaps) ?? 0)}) and wrote ${M(coldTokens)} of context they already had to the cache again${names('cold', 's') ? ', mostly in ' + names('cold', 's') : ''}. On Claude a cache write is billed at 12 or more times a cache read.`,
+    steps: ['When a run would wait longer than 5 minutes (an hour on the long cache), end it with a short hand-off note and let a fresh run pick up the work.', 'Do not keep a run open through a long build, a model limit or a wait on QA: hand off, and let the next run start from the note.', 'If a station has to wait, keep each wait under the cache lifetime, or use the 1-hour cache for it.'] })
   return {
     total, calls, sessions: n, startupAvg, rereadShare: total ? 1 - fresh / total : 0, compactions,
+    cold: { calls: coldCalls, runs: coldRuns, tokens: coldTokens, gapMedianMs: Math.round(median(coldGaps) ?? 0) },
     cats, files: files.slice(0, 15), startupByBot, insights: ins.sort((a, b) => b.save - a.save), filter
   }
 }

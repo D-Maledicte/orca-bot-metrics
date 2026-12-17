@@ -40,7 +40,7 @@ export type { Run }
 
 // BOT_METRICS_HOME points the collector at another home folder (tests use a made-up one).
 const HOME = process.env.BOT_METRICS_HOME || os.homedir()
-const CACHE_VERSION = 7
+const CACHE_VERSION = 8
 export const STATE_DIR = path.join(HOME, '.orca', 'state', 'bot-metrics')
 // The version is in the file name, so two copies of the plugin on different versions keep their own cache.
 const CACHE_FILE = path.join(STATE_DIR, `cache-v${CACHE_VERSION}.json`)
@@ -215,7 +215,7 @@ async function readClaude(file: string, bot: string): Promise<Session | null> {
     const key = m.id ?? d.uuid
     if (!seen.has(key)) {
       seen.set(key, { ms, model: m.model, u })
-      at.call(ms, (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), u.output_tokens ?? 0, ownOf(m.content))
+      at.call(ms, (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0), u.output_tokens ?? 0, ownOf(m.content), u.cache_read_input_tokens ?? 0)
       lastCallId = key
     } else if (key === lastCallId) {
       seen.get(key)!.u = u
@@ -329,7 +329,7 @@ async function readCodex(file: string): Promise<Session | null> {
       const cached = u.cached_input_tokens ?? 0
       const t = { inp: (u.input_tokens ?? 0) - cached, cw: u.cache_write_input_tokens ?? 0, cr: cached, out: u.output_tokens ?? 0 }
       addRow(rows, ms, model, t)
-      at.call(ms, t.inp + t.cw + t.cr, t.out, own)
+      at.call(ms, t.inp + t.cw + t.cr, t.out, own, t.cr)
       own = emptyOwn()
       continue
     }
