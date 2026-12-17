@@ -13,6 +13,8 @@ declare module 'orca' {
     /** Adds a dated note ("what changed that day"), shown beside the daily numbers. */
     /** The bot canvas for one project: tasks with their history, bots with their runs, the observed workflow. */
     'canvas.get': { input: { hours: number; project?: string; refresh?: boolean }; output: CanvasData }
+    /** Shows Bot Factory's Team view (on `bot` when given) with `orca plugin open`; `focused` when the bot was passed on. */
+    'factory.open': { input: { project?: string; bot?: string }; output: { opened: boolean; detail: string; focused: boolean } }
     /** Milestones and tasks of one project from its factory's board file, with the tokens spent on each task. */
     'board.get': { input: { project?: string; refresh?: boolean }; output: BoardView }
     /** What the project's bots made (bot-artifacts/1), with milestones from the board and small thumbnails. */

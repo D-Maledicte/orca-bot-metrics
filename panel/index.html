@@ -223,6 +223,8 @@
   .lane { display: grid; grid-template-columns: 92px 1fr; align-items: center; height: 22px; }
   .lane .nm { font-size: 11.5px; color: var(--tx2); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
   .lane .nm i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .lane .nm[data-act] { cursor: pointer; }
+  .lane .nm[data-act]:hover { color: var(--tx); text-decoration: underline; text-underline-offset: 3px; }
   .lane .tr { position: relative; height: 12px; background: var(--pn2); border-radius: 3px; }
   .lane .tr b { position: absolute; top: 0; height: 100%; border-radius: 2px; min-width: 2px; cursor: pointer; }
   .lane .tr b.nr { opacity: 0.35; }
@@ -425,7 +427,7 @@
   const VIEWS = [['usage', 'Usage'], ['optimize', 'Optimize'], ['where', 'Where tokens go'], ['canvas', 'Canvas'], ['board', 'Milestones'], ['files', 'Artifacts'], ['runs', 'Runs'], ['prs', 'PRs'], ['notes', 'Notes']]
 
   const S = { view: 'usage', days: 7, filter: {}, data: null, loading: false, err: '', open: {}, small: false, sess: null, sessLoading: false, at: -1, playing: false, timer: 0, note: '', anim: true }
-  const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false }
+  const C = { hours: 24, project: '', data: null, loading: false, T: null, live: true, playing: false, timer: 0, poll: 0, k: 0, tx: 0, ty: 0, fitted: false, toast: '', opening: false }
 
   // ---------- helpers ----------
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
@@ -1220,19 +1222,20 @@
         <button class="live ${C.live ? 'on' : ''}" data-act="live" data-tip="Live follows now and refreshes every 20 s"><i></i>${C.live ? 'Live' : 'Replay'}</button>
         <button class="play" data-act="cplay" data-tip="Replay the span (space)">${C.playing ? '❚❚' : '▶'}</button>
         <span class="mono mu" id="cvtime"></span><span class="sp"></span>
-        <span class="mu hide-n" style="font-size:11.5px">drag to pan · scroll to zoom · hover a card or a bot · click a bot to replay its run</span></div>
+        <span class="mu hide-n" style="font-size:11.5px">drag to pan · scroll to zoom · hover a card or a bot · click a bot to replay its run</span>
+        <button class="btn" data-act="factory" data-tip="Open this team in Bot Factory: each bot's stations, schedules and models" ${C.opening ? 'disabled' : ''}>Team in Bot Factory ↗</button></div>
       <div class="cvwrap"><svg id="cv"><g id="world"></g></svg>
         <div class="cvtools"><button class="ib" data-act="zin">${ICON.plus}</button><button class="ib" data-act="zout">${ICON.minus}</button><button class="ib" data-act="fit" data-tip="Fit">${ICON.fit}</button></div>
         <div class="cvlegend hide-n"><span><i class="sw" style="background:var(--org);border-radius:50%;margin:0"></i>bot running</span><span>→ moves (thickness = how often)</span><span style="color:var(--org)">⤺ sent back</span><span style="color:var(--red)">↓ needs a person</span></div></div>
       <div class="lanes" id="lanes">${lanes(c)}</div></section>
-      ${workflowTable(c)}`
+      ${workflowTable(c)}${C.toast ? `<div class="af-toast">${esc(C.toast)}</div>` : ''}`
   }
   function lanes(c) {
     const span = c.now - c.from
     const x = (t) => Math.max(0, Math.min(100, pct(t - c.from, span)))
     const ticks = []
     for (const t of c.tasks) for (const e of t.events) if (e[0] >= c.from) ticks.push(`<i style="left:${x(e[0])}%;background:${STAGE[e[1]]}" data-tip="${esc(t.ref)} → ${e[1]}\n${esc(e[3])} ${esc(e[2])} · ${esc(dt(e[0]))}"></i>`)
-    const rows = c.bots.map((b) => `<div class="lane"><span class="nm"><i style="background:${botColor(b.bot)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
+    const rows = c.bots.map((b) => `<div class="lane"><span class="nm" data-act="factory" data-bot="${esc(b.bot)}" data-tip="Show ${esc(b.bot)} in Bot Factory"><i style="background:${botColor(b.bot)}"></i>${esc(b.bot)}</span><div class="tr">${b.runs.filter((r) => r.t1 >= c.from).map((r) =>
       `<b class="${r.noreply ? 'nr' : ''}" style="left:${x(r.t0)}%;width:${Math.max(0.25, x(r.t1) - x(r.t0))}%;background:${STAGE[r.place] || '#8b93a7'}" data-act="session" data-id="${esc(r.id)}"
         data-tip="${esc(b.bot)} · ${esc(r.kind.replace('station:', ''))}${r.pr ? ' · #' + r.pr : ''}\n${esc(hm(r.t0))}–${esc(hm(r.t1))} · ${fmt(r.tokens)} tokens${r.noreply ? '\nfound no work' : ''}\nclick to replay"></b>`).join('')}</div></div>`).join('')
     const parts = 4
@@ -1414,6 +1417,24 @@
     }, 50)
     render()
   }
+  // Bot Factory's Team view, on one bot when `bot` is given. Orca shows it beside this panel.
+  function cvToast(t) { C.toast = t; render(); setTimeout(() => { if (C.toast === t) { C.toast = ''; if (S.view === 'canvas') render() } }, 4000) }
+  async function openFactory(bot) {
+    if (C.opening) return
+    C.opening = true
+    render()
+    try {
+      const r = await call('factory.open', { project: C.data ? C.data.project : '', bot: bot || '' }, 30000)
+      C.opening = false
+      if (!r.opened) cvToast(r.detail)
+      else if (r.detail) cvToast(r.detail)
+      else if (bot && !r.focused) cvToast('Bot Factory is open, but this project has no factory folder to show ' + bot + ' in.')
+      else render()
+    } catch (e) {
+      C.opening = false
+      cvToast(errText(e))
+    }
+  }
   function cstop() {
     if (C.timer) clearInterval(C.timer)
     C.timer = 0
@@ -1471,6 +1492,7 @@
     if (a === 'unsession') { stopReplay(); S.sess = null; S.anim = true; render(); return }
     if (a === 'play') { playReplay(); return }
     if (a === 'cplay') { cplay(); return }
+    if (a === 'factory') { openFactory(el.dataset.bot || ''); return }
     if (a === 'live') { const on = !C.live; setLive(on); if (on) loadCanvas(true, true); render(); return }
     if (a === 'fit') { C.fitted = false; applyView(); return }
     if (a === 'zin' || a === 'zout') { const r = document.getElementById('cv').getBoundingClientRect(); zoomAt(a === 'zin' ? 1.25 : 0.8, r.width / 2, r.height / 2); return }

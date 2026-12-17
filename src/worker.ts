@@ -1,6 +1,7 @@
 // The plugin's worker: scans the bots' transcripts on this machine and answers the panel.
 // It reads files (Claude Code and Codex transcripts, each project's factory run log, board and artifact store) and
-// writes its own cache in ~/.orca/state/bot-metrics. The one write outside that: when the owner deletes artifacts,
+// writes its own cache in ~/.orca/state/bot-metrics. Its other writes: a one-line note for Bot Factory
+// (.git/factory/team-focus.json) when the owner asks to see a bot there, and, when the owner deletes artifacts,
 // a delete line in the store's index and the files moved to the Trash. It sends nothing anywhere.
 import { execFile } from 'node:child_process'
 import * as path from 'node:path'
@@ -8,6 +9,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, storeDir, thumbOf } from './artifacts'
 import { buildBoard, readBoard } from './board'
 import { buildCanvas } from './canvas'
+import { leaveFocus, openFactory } from './factory'
 import { dayOf, readRuns, scan, STATE_DIR, type Progress, type Run, type Session } from './collect'
 import { build, sessionDetail, type Filter, type Marker, type Summary } from './summary'
 
@@ -96,6 +98,15 @@ export default function activate(orca: OrcaWorkerApi): void {
     await ensureScan(Boolean(refresh))
     const h = Math.min(24 * 14, Math.max(1, Math.round(hours) || 24))
     return buildCanvas(sessions, runLogs(), typeof project === 'string' ? project : '', h, Date.now())
+  })
+
+  // Shows Bot Factory's Team view, on the given bot when there is one.
+  orca.panels.handle('factory.open', async ({ project, bot }) => {
+    const repo = typeof project === 'string' ? projectPaths().get(project) : undefined
+    const who = typeof bot === 'string' && bot ? bot.slice(0, 80) : null
+    const focused = repo ? await leaveFocus(repo, who) : false
+    const r = await openFactory()
+    return { ...r, focused }
   })
 
   orca.panels.handle('board.get', async ({ project, refresh }) => {

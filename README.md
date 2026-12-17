@@ -82,6 +82,11 @@ issues and PRs in each. Arrows are the moves the log actually shows (thicker = m
 sent back, red = needs a person). Each bot sits at the stage it is working in and points at its PR.
 Below, every run on a swimlane; drag the cursor or press play to replay the day, or stay on Live.
 The **Observed workflow** table lists every move, a starting point for designing a better pipeline.
+**Team in Bot Factory ↗** opens [Orca Bot Factory](https://github.com/ngoclinh93qt/orca-bot-factory)'s Team view
+(each bot's stations, schedules and models, where you can change them); click a bot's name on its swimlane to
+open it on that bot. Orca has no way for one plugin to show another's panel, so this runs
+`orca plugin open <key> --panel team`, as you would in a terminal, and leaves the bot's name in
+`<project>/.git/factory/team-focus.json` for Bot Factory to read once.
 
 <img src="docs/images/canvas.jpg" alt="Bot canvas" width="100%">
 
@@ -156,9 +161,10 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
 - `<project>/.git/factory/runs.jsonl` of every project a station run names in its prompt (optional:
   without it the Canvas and PR views say so and everything else works)
 - `<project>/.git/factory/board.json` for the Milestones view (optional, `bot-board/1`)
-- `<project>/.git/factory/artifacts/` for the Artifacts view (optional, `bot-artifacts/1`). This is the one place the
-  plugin writes outside its own folder, and only when you delete there: a delete line in `index.jsonl`, and the
+- `<project>/.git/factory/artifacts/` for the Artifacts view (optional, `bot-artifacts/1`). The plugin writes here only
+  when you delete: a delete line in `index.jsonl`, and the
   file moved to the Trash through Finder. Thumbnails are cached in `~/.orca/state/bot-metrics/thumbs/`.
+  The other write there: `team-focus.json` (one line, the bot's name), when you open a bot in Bot Factory.
 
 It keeps a cache in `~/.orca/state/bot-metrics/cache-v<N>.json` so a refresh re-reads only changed files (the
 version is in the name, so two copies of the plugin never re-read each other's cache; a new one removes older ones).
@@ -174,7 +180,8 @@ a file's base name), never prompt or reply text.
 - `src/canvas.ts` builds the canvas: stages, tasks, moves and each bot's runs
 - `src/board.ts` builds the Milestones view from `board.json` and the runs' token totals
 - `src/artifacts.ts` reads the artifact store, makes thumbnails and previews, and deletes to the Trash
-- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `board.get`, `artifacts.*`, `session.get`, `markers.*`); `src/protocol.ts` types them
+- `src/factory.ts` opens Bot Factory's Team view and leaves it the bot to show
+- `src/worker.ts` answers the panel (`metrics.get`, `canvas.get`, `factory.open`, `board.get`, `artifacts.*`, `session.get`, `markers.*`); `src/protocol.ts` types them
 - `spec/bot-run-log/` is the run log standard: the spec, the JSON Schema, examples and a checker
 - `spec/bot-board/` describes `board.json`, the milestones and tasks file
 - `spec/bot-artifacts/` describes the artifact store

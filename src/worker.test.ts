@@ -25,6 +25,12 @@ test('answers the panel with a summary and keeps dated notes in storage', async 
     assert.equal(await worker.request('session.get', { id: 'nope' }), null)
     const cv = await worker.request('canvas.get', { hours: 24 })
     assert.equal(cv.tasks.length, 1)
+    // Bot Factory: the bot is passed on in the project's factory folder; with no Orca to ask, it says so.
+    process.env.ORCA = '/no/such/orca'
+    const fo = await worker.request('factory.open', { project: 'demo', bot: 'Gilfoyle' })
+    delete process.env.ORCA
+    assert.equal(fo.opened, false)
+    assert.equal(fo.focused, true)
     assert.ok(s.series.tokens.reduce((a: number, b: number) => a + b, 0) > 0)
     const only = await worker.request('metrics.get', { days: 7, filter: { bot: 'Gilfoyle' } })
     assert.equal(only.where.sessions, 1)
