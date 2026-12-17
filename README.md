@@ -139,6 +139,10 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
 
 - Claude Code transcripts in `~/.claude/projects/*--orca-bots-*` (each model reply counted once by message id)
 - Codex sessions in `~/.codex/sessions` whose working folder is `~/.orca/bots/<bot>`
+- the same files in other homes: each running WSL distro's homes, read from Windows through `\\wsl.localhost`
+  (found with `wsl.exe --list --running`, so a stopped distro is never started; `BOT_METRICS_WSL=0` turns this off),
+  and the folders listed in `BOT_METRICS_EXTRA_HOMES` (`path` or `host=path`, separated like `PATH`). A bot from
+  another home shows as `Bot (host)`, so the same bot folder on two hosts never mixes
 - `<project>/.git/factory/runs.jsonl` of every project a station run names in its prompt (optional:
   without it the Canvas and PR views say so and everything else works)
 - `<project>/.git/factory/board.json` for the Milestones view (optional, `bot-board/1`)
@@ -146,7 +150,8 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
   plugin writes outside its own folder, and only when you delete there: a delete line in `index.jsonl`, and the
   file moved to the Trash through Finder. Thumbnails are cached in `~/.orca/state/bot-metrics/thumbs/`.
 
-It keeps a cache in `~/.orca/state/bot-metrics/cache.json` so a refresh re-reads only changed files.
+It keeps a cache in `~/.orca/state/bot-metrics/cache-v<N>.json` so a refresh re-reads only changed files (the
+version is in the name, so two copies of the plugin never re-read each other's cache; a new one removes older ones).
 The cache and the panel hold numbers and short keys only (a category, a tool name, a command word,
 a file's base name), never prompt or reply text.
 

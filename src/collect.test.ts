@@ -1,9 +1,10 @@
 // The collector and the summary on a made-up home folder: numbers small enough to check by hand.
 import * as fs from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
 import { assert, test } from 'orca/testing'
 import { commandWord } from './attrib'
-import { readRuns, scan, writes, type Session } from './collect'
+import { botName, extraRoots, olderCaches, parseWslList, readRuns, scan, writes, wsl, type Session } from './collect'
 import { makeHome } from './fixture'
 import { build } from './summary'
 
@@ -237,4 +238,115 @@ test("Orca's Look around runs are their own kind, with their own Optimize item i
   } finally {
     fs.rmSync(home, { recursive: true, force: true })
   }
+})
+
+test('counts the bots of another home (a WSL distro) under their own host, never mixed with this one', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  const { home: wsl } = makeHome(now)
+  try {
+    // The same bot folder on the other host, plus the scratchpad folder of one of its sessions.
+    const src = path.join(wsl, '.claude', 'projects', '-Users-x--orca-bots-gilfoyle', 's-claude.jsonl')
+    const linux = path.join(wsl, '.claude', 'projects', '-home-x--orca-bots-gilfoyle')
+    const pad = path.join(wsl, '.claude', 'projects', '-tmp-claude-1000--home-x--orca-bots-gilfoyle-a73e4122-7087-4fc9-a9be-9184edcf3bd0-scratchpad')
+    fs.mkdirSync(linux)
+    fs.mkdirSync(pad)
+    fs.renameSync(src, path.join(linux, 's-claude.jsonl'))
+    fs.copyFileSync(path.join(linux, 's-claude.jsonl'), path.join(pad, 's-pad.jsonl'))
+    const { sessions } = await scan(30, home, undefined, [{ home: wsl, host: 'Ubuntu' }])
+    assert.deepEqual(sessions.map((s) => [s.prov, s.bot]).sort(), [
+      ['claude', 'gilfoyle'], ['claude', 'gilfoyle@Ubuntu'], ['claude', 'gilfoyle@Ubuntu'], ['codex', 'big-head'], ['codex', 'big-head@Ubuntu']
+    ])
+    const s = build({ sessions, runs: {}, days: 7, now, markers: [], scan: null, scanning: false })
+    assert.deepEqual(s.byBot.map((g) => [g.key, g.total]).sort(), [['Big Head (Ubuntu)', 6570], ['Big Head', 6570], ['Gilfoyle (Ubuntu)', 24800], ['Gilfoyle', 12400]])
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+    fs.rmSync(wsl, { recursive: true, force: true })
+  }
+})
+
+test('reads running WSL distros from wsl.exe output and extra homes from the environment', async () => {
+  const utf16 = Buffer.from('\uFEFFUbuntu\r\nDebian\r\n', 'utf16le')
+  assert.deepEqual(parseWslList(utf16), ['Ubuntu', 'Debian'])
+  assert.deepEqual(parseWslList(Buffer.from('There are no running distributions.\r\n', 'utf16le')), [])
+  assert.equal(botName('demo-bot@Ubuntu'), 'Demo-bot (Ubuntu)')
+  const env = { extra: process.env.BOT_METRICS_EXTRA_HOMES, wsl: process.env.BOT_METRICS_WSL }
+  const running = wsl.running
+  wsl.running = async () => []
+  process.env.BOT_METRICS_EXTRA_HOMES = ['srv=/mnt/srv/home', '/other/home', ''].join(path.delimiter)
+  try {
+    assert.deepEqual(await extraRoots(), [{ host: 'srv', home: '/mnt/srv/home' }, { host: 'home', home: '/other/home' }])
+  } finally {
+    wsl.running = running
+    for (const [k, v] of [['BOT_METRICS_EXTRA_HOMES', env.extra], ['BOT_METRICS_WSL', env.wsl]] as const) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  }
+})
+
+// A distro's root folder seen from Windows (\\wsl.localhost\<distro>) stands in as a plain folder here, so this runs anywhere.
+test('finds the homes of running distros only, and none with BOT_METRICS_WSL=0', async () => {
+  const now = Date.now()
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bm-distro-'))
+  const { home: user } = makeHome(now)
+  const { home: admin } = makeHome(now)
+  const saved = { ...wsl }
+  const env = { extra: process.env.BOT_METRICS_EXTRA_HOMES, wsl: process.env.BOT_METRICS_WSL }
+  try {
+    fs.mkdirSync(path.join(root, 'home'))
+    fs.renameSync(user, path.join(root, 'home', 'demo'))
+    fs.renameSync(admin, path.join(root, 'root'))
+    fs.mkdirSync(path.join(root, 'home', 'empty')) // a user without transcripts is skipped
+    delete process.env.BOT_METRICS_EXTRA_HOMES
+    delete process.env.BOT_METRICS_WSL
+    const asked: string[] = []
+    wsl.running = async () => ['Ubuntu']
+    wsl.root = (d) => (asked.push(d), root)
+    const roots = await extraRoots()
+    assert.deepEqual(asked, ['Ubuntu'])
+    assert.deepEqual(roots, [{ home: path.join(root, 'home', 'demo'), host: 'Ubuntu' }, { home: path.join(root, 'root'), host: 'Ubuntu' }])
+    const { home } = makeHome(now)
+    try {
+      const { sessions } = await scan(30, home, undefined, roots)
+      assert.deepEqual(sessions.filter((s) => s.bot.endsWith('@Ubuntu')).map((s) => s.bot).sort(), ['big-head@Ubuntu', 'big-head@Ubuntu', 'gilfoyle@Ubuntu', 'gilfoyle@Ubuntu'])
+    } finally {
+      fs.rmSync(home, { recursive: true, force: true })
+    }
+    process.env.BOT_METRICS_WSL = '0'
+    assert.deepEqual(await extraRoots(), [])
+  } finally {
+    Object.assign(wsl, saved)
+    for (const [k, v] of [['BOT_METRICS_EXTRA_HOMES', env.extra], ['BOT_METRICS_WSL', env.wsl]] as const) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+    fs.rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('a scan reports the sessions read so far while it runs', async () => {
+  const now = Date.now()
+  const { home } = makeHome(now)
+  try {
+    let t = 0
+    const real = Date.now
+    // A clock that moves a second on every look, so each file is a progress point.
+    Date.now = () => real() + 1000 * t++
+    const seen: number[][] = []
+    try {
+      await scan(30, home, undefined, [], (p) => seen.push([p.done, p.total, p.sessions.length]))
+    } finally {
+      Date.now = real
+    }
+    assert.ok(seen.length > 0)
+    assert.ok(seen.every(([done, total, n]) => done < total && n <= done))
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('a new cache file replaces the older versions, never a newer one', () => {
+  assert.deepEqual(olderCaches(['cache.json', 'cache-v6.json', 'cache-v7.json', 'cache-v8.json', 'cache-v6.json.tmp', 'thumbs', 'other.json'], 7),
+    ['cache.json', 'cache-v6.json', 'cache-v6.json.tmp'])
 })

@@ -8,22 +8,28 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { buildArtifacts, deleteArtifacts, fileOf, openable, previewOf, readArtifacts, storeDir, thumbOf } from './artifacts'
 import { buildBoard, readBoard } from './board'
 import { buildCanvas } from './canvas'
-import { dayOf, readRuns, scan, STATE_DIR, type Run, type Session } from './collect'
+import { dayOf, readRuns, scan, STATE_DIR, type Progress, type Run, type Session } from './collect'
 import { build, sessionDetail, type Filter, type Marker, type Summary } from './summary'
 
 const MARKERS = 'markers'
 const SCAN_DAYS = 30 // enough for a 14-day view plus the 14 days before it
 const FRESH_MS = 60_000
+const WAIT_MS = 1500 // how long metrics.get waits for a scan before it answers with what is read so far
 
 let sessions: Session[] = []
 let lastScan = 0
 let lastStats: Summary['scan'] = null
 let running: Promise<void> | null = null
+let progress: Progress | null = null
 
 async function ensureScan(force: boolean): Promise<void> {
   if (running) return running
   if (!force && lastScan && Date.now() - lastScan < FRESH_MS) return
-  running = scan(SCAN_DAYS)
+  running = scan(SCAN_DAYS, undefined, undefined, undefined, (p) => {
+    progress = p
+    // Before the first scan ends, the sessions read so far are better than nothing; later the last full scan stays.
+    if (!lastScan) sessions = p.sessions
+  })
     .then((r) => {
       sessions = r.sessions
       lastScan = Date.now()
@@ -31,8 +37,15 @@ async function ensureScan(force: boolean): Promise<void> {
     })
     .finally(() => {
       running = null
+      progress = null
     })
   return running
+}
+
+/** Starts a scan if one is due and waits for it at most `ms`; true while it is still running. */
+async function scanFor(force: boolean, ms: number): Promise<boolean> {
+  const done = ensureScan(force).then(() => false)
+  return Promise.race([done, new Promise<boolean>((resolve) => setTimeout(() => resolve(running !== null), ms))])
 }
 
 async function markers(orca: OrcaWorkerApi): Promise<Marker[]> {
@@ -73,9 +86,10 @@ function cleanFilter(f: Filter | undefined): Filter {
 export default function activate(orca: OrcaWorkerApi): void {
   orca.panels.handle('metrics.get', async ({ days, refresh, filter }) => {
     const span = Math.min(14, Math.max(1, Math.round(days) || 7))
-    await ensureScan(Boolean(refresh))
-    const runs = runLogs()
-    return build({ sessions, runs, days: span, now: Date.now(), markers: await markers(orca), scan: lastStats, scanning: false, filter: cleanFilter(filter) })
+    const scanning = await scanFor(Boolean(refresh), WAIT_MS)
+    const p = progress
+    const stats = !scanning ? lastStats : p ? { files: p.done, reused: p.reused, ms: p.ms, total: p.total } : null
+    return build({ sessions, runs: runLogs(), days: span, now: Date.now(), markers: await markers(orca), scan: stats, scanning, filter: cleanFilter(filter) })
   })
 
   orca.panels.handle('canvas.get', async ({ hours, project, refresh }) => {
