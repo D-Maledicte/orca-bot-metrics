@@ -181,6 +181,16 @@ orca plugin dev load .      # load this folder into Orca (asks for approval the 
 orca plugin open local.bot-metrics --panel bot-metrics
 ```
 
+## Roadmap
+
+Proposals open for discussion. Comment on the issue before starting a PR.
+
+- [ ] [Show what a long pause costs (cache re-writes after idle)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/12)
+- [ ] [A weekly token budget with a forecast](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/13)
+- [ ] [Show limit hits and what wakes up at the reset](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/14)
+- [ ] [Read the factory's changelog as Notes for Did it work?](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/15)
+- [ ] [Count local Claude Code threads, not only Orca bots (discussion)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/16)
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
