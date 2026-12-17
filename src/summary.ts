@@ -43,7 +43,7 @@ export type Effort = 'quick' | 'medium' | 'bigger'
 /** A saving idea. `who` is the bots and stations that pay most of `now`, largest first. */
 export type Insight = {
   id: string; title: string; detail: string; now: number; save: number; cat: string; key?: string
-  effort?: Effort; steps?: string[]; bots?: [string, number][]; stations?: [string, number][]
+  effort: Effort; steps?: string[]; bots?: [string, number][]; stations?: [string, number][]
 }
 export type Where = {
   total: number
@@ -689,5 +689,33 @@ export function build(input: BuildInput): Summary {
     markers: input.markers,
     scan: input.scan,
     scanning: input.scanning
+  }
+}
+
+/** What summary.json holds (spec/bot-metrics-summary): the totals and the saving ideas of a build() result. */
+export type SummaryFile = {
+  v: 1
+  generatedAt: number
+  days: number
+  filter: Filter
+  totals: { tokens: number; calls: number; sessions: number; rereadShare: number; startupAvg: number }
+  optimize: {
+    id: string; title: string; category: string; now: number; save: number; effort: Effort
+    steps: string[]; bots: [string, number][]; stations: [string, number][]
+  }[]
+}
+
+export function summaryFile(s: Summary): SummaryFile {
+  const w = s.where
+  return {
+    v: 1,
+    generatedAt: s.generatedAt,
+    days: s.days,
+    filter: w.filter,
+    totals: { tokens: w.total, calls: w.calls, sessions: w.sessions, rereadShare: w.rereadShare, startupAvg: w.startupAvg },
+    optimize: w.insights.map((i) => ({
+      id: i.id, title: i.title, category: i.cat, now: i.now, save: i.save, effort: i.effort,
+      steps: i.steps ?? [], bots: i.bots ?? [], stations: i.stations ?? []
+    }))
   }
 }

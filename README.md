@@ -181,6 +181,8 @@ The worker (`src/worker.ts`) only reads files on this machine and sends nothing 
 
 It keeps a cache in `~/.orca/state/bot-metrics/cache-v<N>.json` so a refresh re-reads only changed files (the
 version is in the name, so two copies of the plugin never re-read each other's cache; a new one removes older ones).
+After each full scan it also writes `~/.orca/state/bot-metrics/summary.json`, the totals and the Optimize ideas of the
+last 7 days as data for scripts ([spec/bot-metrics-summary](spec/bot-metrics-summary/README.md)).
 The cache and the panel hold numbers and short keys only (a category, a tool name, a command word,
 a file's base name), never prompt or reply text.
 
@@ -202,6 +204,7 @@ a file's base name), never prompt or reply text.
 - `spec/bot-board/` describes `board.json`, the milestones and tasks file
 - `spec/bot-artifacts/` describes the artifact store
 - `spec/bot-changes/` describes the changelog files read as Notes
+- `spec/bot-metrics-summary/` describes `summary.json`, the Optimize advice for scripts
 - `panel/index.html` is the panel: one file, no network, dark and light themes following Orca
 
 ## Develop

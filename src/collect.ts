@@ -419,12 +419,16 @@ export function olderCaches(names: string[], version: number = CACHE_VERSION): s
     return m !== null && (m[1] === undefined || Number(m[1]) < version)
   })
 }
-function saveCache(c: Cache): void {
+/** Writes a file in the state folder through a temporary file, so a reader never sees half of it. */
+export function writeState(file: string, text: string): void {
   fs.mkdirSync(STATE_DIR, { recursive: true })
+  const tmp = file + '.tmp'
+  fs.writeFileSync(tmp, text)
+  fs.renameSync(tmp, file)
+}
+function saveCache(c: Cache): void {
   const fresh = !fs.existsSync(CACHE_FILE)
-  const tmp = CACHE_FILE + '.tmp'
-  fs.writeFileSync(tmp, JSON.stringify(c))
-  fs.renameSync(tmp, CACHE_FILE)
+  writeState(CACHE_FILE, JSON.stringify(c))
   if (!fresh) return
   // A new cache file: the older ones will not be read again.
   for (const n of olderCaches(fs.readdirSync(STATE_DIR))) fs.rmSync(path.join(STATE_DIR, n), { force: true })
