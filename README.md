@@ -223,7 +223,9 @@ Proposals open for discussion. Comment on the issue before starting a PR.
 - [x] [A weekly token budget with a forecast](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/13)
 - [x] [Show limit hits and what wakes up at the reset](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/14)
 - [x] [Read the factory's changelog as Notes for Did it work?](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/15)
-- [ ] [Count local Claude Code threads, not only Orca bots (discussion)](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/16)
+
+Closed as out of scope: [counting local Claude Code threads that are not Orca bots](https://github.com/ngoclinh93qt/orca-bot-metrics/issues/16).
+Bot Metrics measures Orca bots; widening it to every Claude Code session would make it a different tool.
 
 ## License
 
